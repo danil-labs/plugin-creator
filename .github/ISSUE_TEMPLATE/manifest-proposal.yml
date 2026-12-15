@@ -1,0 +1,32 @@
+name: Manifest or toolkit proposal
+description: Propose a new field, rule clarification, template, or CLI improvement for Danil plugins.
+title: "[Proposal] "
+labels: ["proposal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Normative manifest changes land in `danil-labs/danil-contracts` first and sync to `plugin-creator`.
+        Describe the real plugin scenario and expected validation behavior below.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What fails or is missing today in a real plugin?
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected behavior
+      description: What should the schema, validator, or CLI do differently?
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Minimal manifest example
+      description: Use RFC 2606 .example domains and no secrets or real customer data.
+      render: json
+    validations:
+      required: false

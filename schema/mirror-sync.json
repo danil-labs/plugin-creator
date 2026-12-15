@@ -1,0 +1,47 @@
+{
+  "source_repo": "danil-labs/danil-contracts",
+  "source_ref": "dev",
+  "source_commit": "1bd486021e543e965804e48bb7d24050b9afd81d",
+  "files": {
+    "schema/base-danil-v1/schemas/base-danil.v1.schema.json": {
+      "upstream": "platform/base-danil-v1/schemas/base-danil.v1.schema.json",
+      "sha256": "a7fe391f75abcda938efc9dd0f11e5a63ef51dfe196f840ff0071c7833c0d5e9"
+    },
+    "schema/extension-manifest-v1/schemas/extension-manifest.v1.schema.json": {
+      "upstream": "platform/extension-manifest-v1/schemas/extension-manifest.v1.schema.json",
+      "sha256": "88ceee798ee5ca1492db95541c0dccb358386b51c376c4978044cab5d491d837"
+    },
+    "src/platform/base-danil-v1/contract.mjs": {
+      "upstream": "platform/base-danil-v1/contract.mjs",
+      "sha256": "746d8d1a2c028ec31da23a16841aad3ec97880d522d554131b46a7cbc7fa4c5a"
+    },
+    "src/platform/extension-manifest-v1/contract.mjs": {
+      "upstream": "platform/extension-manifest-v1/contract.mjs",
+      "sha256": "5f07da21b19a686748d902d71f13789a25ad86b89e562c6c898aa635a9b18372"
+    },
+    "src/platform/extension-manifest-v1/lib/schema-subset.mjs": {
+      "upstream": "platform/extension-manifest-v1/lib/schema-subset.mjs",
+      "sha256": "b13eb8a98c9bbc4914f5ceb969acc0d3b56a16a77d2fa2922d7122c4551f3e05"
+    },
+    "conformance/vectors/axes-v1.json": {
+      "upstream": "platform/base-danil-v1/vectors/axes-v1.json",
+      "sha256": "b15ce521d43adc7dced096ef0850e1512f3ce72142a3860b29cfc91ffdd77fa8"
+    },
+    "conformance/vectors/manifests-v1.json": {
+      "upstream": "platform/extension-manifest-v1/vectors/manifests-v1.json",
+      "sha256": "5b1948f2f03e806f2bf5c534e39cdb0bfe3de3051b3d8ccbb3534545f132551b"
+    },
+    "conformance/examples/ai.danil.inventory.json": {
+      "upstream": "platform/extension-manifest-v1/examples/ai.danil.inventory.json",
+      "sha256": "a3f99f9eb655730015620fcb769e29375794d7f24b120c882f685a30e91bba7f"
+    },
+    "conformance/examples/com.google.calendar.json": {
+      "upstream": "platform/extension-manifest-v1/examples/com.google.calendar.json",
+      "sha256": "3a37d821864bef96814e88158915d8a171818756ff21fe0a89e32bae27120051"
+    },
+    "conformance/examples/mx.cliente.erp.json": {
+      "upstream": "platform/extension-manifest-v1/examples/mx.cliente.erp.json",
+      "sha256": "76ee89ce80cedf9f062fd981ca92a0bb6b67b7cfabac5233ae0b9261be39df08"
+    }
+  }
+}

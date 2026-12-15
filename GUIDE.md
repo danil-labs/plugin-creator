@@ -1,0 +1,258 @@
+# Danil Plugin Design & Authoring Guide
+
+This guide explains how to design, secure, validate, and publish a Danil plugin, and why every rule in [`SPEC.md`](SPEC.md) exists.
+
+---
+
+## 1. Core vs. Plugin — when to create a plugin
+
+In Danil, everything falls into one of two categories:
+
+- **Core (`ai.danil.core`):** identity and organization, workspaces and tasks, Danil Agents (the automation harness), extension registry, billing, governance, and compute. Core is also described by a manifest, and it is the only manifest that may declare `removable: false`.
+- **Plugins:** everything else — whether built by Danil (`first_party`), a reviewed third party (`verified`), or privately by a single organization (`organization`).
+
+**Split a capability into its own plugin only when it has independent value, data, or lifecycle.** Do not split tightly coupled workflows that share the same domain state (for example, campaigns belong inside a messaging plugin, not as a separate plugin).
+
+**Plugin vs. Connection depends on role, not provider:**
+- An email account connected as a customer support channel is a **connection** inside a messaging plugin.
+- An email API used as a productivity tool by task agents is a **plugin**.
+
+---
+
+## 2. The four fixed faces (+ optional Connections)
+
+Every plugin declares **four fixed faces** in `extension.json`, even when a face is empty or dormant, plus one optional fifth face:
+
+### 2.1 Work face (`servers[]`, `tools[]`, `skills[]`, `clis[]`, `artifacts[]`)
+
+Everything used by task agents (and by people invoking tools directly):
+
+- `servers[]` declares **how** tools execute (`http_template`, `remote_mcp`, `service`, `worker`, `local_stdio`, `danil_api`).
+- `tools[]` declares each tool's schema, operation class (`read`, `write`, `payment`, `destructive`), idempotency, short `description` (≤ 160 characters), optional `help` (≤ 4 KiB), and Base Danil `axes`.
+  - Keep `description` crisp and push enum values and formats into `input_schema`. Short descriptions keep MCP `tools/list` payloads compact across all installed plugins.
+- `skills[]` bundles Markdown Agent Skills (`SKILL.md`) that teach task agents *how* to combine the plugin's tools well.
+- `clis[]` and `artifacts[]` ship local binaries and CLIs for `local_stdio` plugins, pinned by target triple and `sha256`.
+
+### 2.2 Channel face (`agent_connector`)
+
+The **mini-MCP** exposed to automated channel agents responding to end-user messages:
+
+- `agent_connector.tools` **must be a subset** of `tools[]`. It can never expose tools not declared on the Work face.
+- If a tool declares `axes.actor`, it must include `"channel_agent"` to appear in `agent_connector.tools`.
+- `class: "destructive"` tools are rejected from `agent_connector` unless explicitly listed in `constraints.reviewed_destructive_tools`.
+- Always set `constraints.end_user_fields_untrusted: true` and a conservative `constraints.max_calls_per_run` (for example `4`–`6`) so prompt injection from customer messages cannot trigger runaway calls.
+- When an organization has no active channel agent, this face stays dormant with zero runtime cost.
+
+### 2.3 UI face (`ui.screens[]` and `ui.chat[]`)
+
+Two UI levels with different trust boundaries:
+
+1. **Level 1 — Full screens (`ui.screens[]`):**
+   - Rendered inside an isolated iframe on the plugin's own HTTPS origin (`sandbox`, strict CSP).
+   - **Allowed only for reviewed plugins (`first_party` and `verified`).** Rejected for `tier: "organization"` (`organization_iframe_forbidden`).
+   - Prefer `auth_mode: "bridge"` (default): no token enters the iframe; tool invocations, theme, navigation, and errors flow over the host bridge.
+   - Use `auth_mode: "valet"` only when the UI requires direct `fetch` or realtime sockets to its own backend: the host delivers a short-lived token (≤ 5 min) in memory via exact-origin `postMessage`, never in a URL or `localStorage`.
+2. **Level 2 — Declarative chat components (`ui.chat[]`):**
+   - `ui://` resources attached to specific tools via `for_tools`.
+   - Available to **all tiers** (including `organization`).
+
+### 2.4 Auth face (`auth[]`)
+
+Declares how the plugin authenticates. Every manifest must include at least one entry in `auth[]` (use `{ "id": "none", "kind": "none" }` if unauthenticated). See [§ 4](#4-authentication-and-local-execution-with-proxy) for all four methods plus local proxy execution.
+
+### 2.5 Connections face (`connections[]`, optional)
+
+Declares external accounts, channels, or sites that an **organization admin** can connect and disconnect from Settings › Extensions (for example an OAuth calendar account or a messaging channel provider). Each connection references an entry in `auth[]` when credentials are required.
+
+---
+
+## 3. Base Danil axes (`axes_version: 1`)
+
+Base Danil is a fixed coordinate system defined in `danil-contracts/platform/base-danil-v1`. Plugins never invent new axes; they place each tool at a point in the existing space so organization policies, audit reports, and evals apply uniformly to every plugin — present and future.
+
+### Mandatory in v1: `effect` and `purpose`
+
+Every tool **must** declare:
+
+1. **`effect`** (closed enum): `read` | `write` | `external_send` | `payment` | `destructive` | `admin`.
+   - Must stay coherent with `tool.class`: `read` ↔ `read`, `payment` ↔ `payment`, `destructive` ↔ `destructive`. (`write` class may pair with `write`, `external_send`, or `admin`.)
+   - Every `effect` used by any tool must also appear in `permissions.effects`.
+2. **`purpose`** (open label with mandatory prefix): `<plugin-id>:<action>`, ≤ 160 characters.
+   - Example for `example.calendar.remote-sync`: `"example.calendar.remote-sync:meeting_create"`.
+   - The validator enforces that `purpose` starts with `${manifest.id}:` (`purpose_prefix_mismatch`). A plugin can never spoof another plugin's purpose prefix.
+
+### Progressive optional axes
+
+Add these as soon as you know them — they power fine-grained governance policies without changing manifest structure:
+
+- **`actor`:** subset of `["person", "task_agent", "channel_agent"]`.
+- **`data`:** subset of `["contacts_personal", "org", "files", "none"]`. Every non-`none` value must also appear in `permissions.data`.
+- **`data_at`:** where data resides (`danil_cloud` | `org_vm` | `local` | `third_party`).
+- **`governance`:** minimum friction proposed by the plugin (`free` | `notify` | `approval`). Organization policies can tighten governance, never loosen it. Sensitive effects (`payment`, `destructive`, `admin`) require at least `approval`.
+- **`cost`:** `"none"` or `"meter:<meter-id>"` referencing a meter in `billing.meters[]`.
+- **`primitive`:** `"none"` for all third-party and organization plugins (`tasks`, `channels`, etc. are reserved for `first_party`).
+
+### Never declare `runs_in`
+
+`runs_in` (`danil_cloud` | `org_vm` | `local` | `third_party`) is **derived automatically** by the validator from `server.runtime` and `publisher.tier`. Declaring `runs_in` in `extension.json` is an error (`runs_in_forbidden_in_manifest`), because a plugin cannot self-report a safer execution location than its actual runtime.
+
+---
+
+## 4. Authentication and local execution with proxy
+
+All credentials, governance, and audit live in Danil. Every authenticated call passes through Danil: in the cloud through the Hub and Danil Credentials; locally through Danil's local proxy.
+
+### 4.1 `kind: "oauth2"`
+
+Use for third-party APIs and remote MCP servers that authenticate with OAuth 2.0:
+
+```json
+{ "id": "calendar_oauth", "kind": "oauth2", "provider": "example-calendar" }
+```
+
+- Danil Credentials custodies the refresh token and handles token refresh.
+- Outbound cloud calls (`http_template`, `remote_mcp`) exit through Credentials egress, which injects the active access token on the wire.
+- Pair with a `connections[]` entry so organization admins can connect or reconnect accounts in one click.
+
+### 4.2 `kind: "secret"`
+
+Use for static third-party API keys or shared secrets (for example an internal ERP key):
+
+```json
+{
+  "id": "erp_api_key",
+  "kind": "secret",
+  "slots": [
+    { "name": "api_key", "inject": { "as": "header", "name": "X-Api-Key" } }
+  ]
+}
+```
+
+- Supported injection targets: `header`, `query`, and `bearer`.
+- The secret is stored encrypted in Danil Credentials and injected only at egress to the declared host. Neither the manifest, nor the agent, nor the LLM ever sees the secret value.
+
+### 4.3 `kind: "danil"`
+
+Use for standalone plugin backends (`runtime: "service"` or `worker`) that trust Danil identity:
+
+```json
+{
+  "id": "danil_ext",
+  "kind": "danil",
+  "audience": "ext:example.vendor.orders-hub",
+  "scopes": ["orders-hub:read", "orders-hub:write"]
+}
+```
+
+- The Danil edge exchanges the caller's session, task, or channel-run identity for a short-lived ES256 JWT (`danil-extension+jwt`, `exp <= 60 s`) scoped exclusively to `aud: "ext:<plugin-id>"`.
+- Every scope listed in `auth[].scopes` must also be declared in `permissions.danil_scopes`.
+- Your backend verifies the JWT signature using Danil's JWKS, verifies `aud === "ext:<your-plugin-id>"`, enforces `scopes`, and isolates tenant data by the `org` claim. Your backend never sees the user's primary login token.
+- Core platform services reject `aud: ext:*` tokens, and a leaked token for plugin A is rejected by plugin B.
+
+### 4.4 `kind: "none"`
+
+Use for offline local tools or public unauthenticated endpoints.
+
+### 4.5 Local execution with proxy (`local_stdio` and `clis[]`)
+
+When a plugin runs locally on a user's machine or workspace VM:
+
+1. **No long-lived secrets on disk or in agent env vars.** The agent and CLI never receive static third-party keys or refresh tokens.
+2. **Declared hosts on every CLI.** List every outbound hostname in `clis[].hosts` and in `permissions.hosts`.
+3. **Local proxy enforcement.** Outbound calls from local plugin CLIs route through Danil's local proxy, which:
+   - enforces the declared host allowlist,
+   - obtains short-lived tokens from Danil Credentials (never exposing long-lived credentials to the CLI process), and
+   - observes what was **performed** (tool, axes, status, latency — never arguments or payload content) for consolidated audit.
+4. **Content-addressed artifacts.** Every binary in `artifacts[]` is fetched over HTTPS and verified against its pinned `sha256` before launch.
+
+---
+
+## 5. Forbidden: secrets in the manifest
+
+**Never put a secret, token, password, or secret placeholder anywhere in `extension.json`.**
+
+- The validator recursively inspects every key and every string value in the manifest and rejects any `{{...}}` or `${...}` pattern (`secret_template_forbidden`).
+- Path parameters in `http_template.path_template` and body templates use single braces `{order_id}` for **tool input parameters**, never for credentials.
+- Credentials are always declared structurally in `auth[]` and injected by Danil Credentials at egress or via short-lived token exchange.
+
+---
+
+## 6. Declared hosts (`permissions.hosts`)
+
+Network egress is default-deny:
+
+- Every host appearing in `servers[].base_url`, `servers[].remote_url`, `tools[].http_template.base_url`, `artifacts[].targets.*.url`, `clis[].hosts`, and `ui.screens[].entry` **must** also appear in `permissions.hosts` (`host_not_in_permissions`).
+- Every URL must use standard **`https://`** on port 443 with no embedded username/password (`server_url_invalid`, `tool_url_invalid`, `artifact_url_invalid`, `ui_screen_url_invalid`).
+- **No IP literals** (IPv4 or IPv6) are allowed (`ip_host_forbidden`).
+- **`*.danil.ai` and `*.danil.app` are reserved** for `publisher.tier: "first_party"` (`danil_host_reserved`).
+- **No AI model provider hosts** (`api.openai.com`, `api.anthropic.com`, `generativelanguage.googleapis.com`, `bedrock-runtime.*.amazonaws.com`, `*.openai.azure.com`, etc.) and no `/v1/credits/inference` paths or inference scopes (`ai_execution_forbidden`). Plugins provide tools and events; all AI execution starts inside Danil.
+
+---
+
+## 7. Private organization vs. verified publication
+
+Only **organization admins** can install, remove, or connect plugins (task agents may only *propose* installations). Danil Free accounts do not install Danil plugins or connect channels; plugins live in **Pro, Team, and Enterprise** organizations.
+
+| Dimension | Private organization (`tier: "organization"`) | Verified third-party (`tier: "verified"`) |
+|---|---|---|
+| Visibility | Private to the publishing organization only | Available to eligible organizations after Danil review |
+| Allowed `runtime` | `http_template`, `remote_mcp` only | `http_template`, `remote_mcp`, `service`, `local_stdio`, `worker` |
+| UI Level 1 (`ui.screens` iframe) | **Forbidden** (`organization_iframe_forbidden`) | Allowed (reviewed origin, `sandbox`, CSP) |
+| UI Level 2 (`ui.chat` `ui://`) | Allowed | Allowed |
+| Custom database / hosting | Not needed (wraps existing org APIs/MCPs) | Hosted and operated by the publisher (isolated per `org` claim) |
+| Security review & signing | Validated against `extension-manifest-v1` + org admin consent | Publisher signature + human security review + `danil-registry` countersignature |
+| Upgrade with new permissions | Admin review before activating | Moves installation to `needs_review`; previous version stays active until approved |
+| Remote MCP drift (`tools_sha256`) | Pinned at install; tool-list drift triggers `needs_review` | Pinned at install; tool-list drift triggers `needs_review` |
+
+Permissions are always computed by **intersection**, never union:
+
+```
+effective = manifest.permissions
+          ∩ installation & connector_grants (admin consent)
+          ∩ organization policy (can only tighten)
+          ∩ task key closed origins
+          ∩ turn mode
+```
+
+---
+
+## 8. Local development mode (working from a local manifest)
+
+Before publishing a plugin to your organization or submitting it for verified review, develop and iterate from a local `extension.json` in your repository:
+
+1. **Scaffold from a template:**
+   ```bash
+   cp -r templates/http-template ./my-plugin
+   ```
+2. **Edit `my-plugin/extension.json`** (and any bundled `skills/`, `openapi.json`, or local server/CLI code).
+3. **Run strict validation on every edit** (producer mode — catches schema errors, unknown keys, missing hosts, prefix mismatches, secret placeholders, and forbidden AI hosts):
+   ```bash
+   node bin/plugin-creator.mjs validate ./my-plugin --strict
+   ```
+4. **Emit JSON diagnostics in your repo's CI:**
+   ```bash
+   node bin/plugin-creator.mjs validate ./my-plugin/extension.json --strict --json
+   ```
+5. **Verify 1.x consumer compatibility** when testing additive forward-compatible fields:
+   ```bash
+   node bin/plugin-creator.mjs validate ./my-plugin/extension.json --lenient
+   ```
+6. **Verify your backend or local stdio server independently:**
+   - For `http_template`: test each route against a staging API using test credentials outside `extension.json`.
+   - For `remote_mcp`: verify `tools/list` matches every `remote_tool` declared in `extension.json` and returns stable schemas (unexpected changes later trigger `tools_sha256` drift review).
+   - For `local_stdio`: run your command directly on stdio (`{artifact}/<bin>`) and verify it only contacts hosts declared in `clis[].hosts`.
+   - For `service`: run your HTTPS backend locally behind a test tunnel or staging domain, verifying ES256 JWT `aud=ext:<plugin-id>`, `scopes`, and `org` tenant isolation.
+7. **Publish:**
+   - **Organization private:** register the validated `extension.json` in your organization's Extensions settings (admin action) and bind credentials in Danil Credentials.
+   - **Verified third-party:** package your deterministic `.tar` bundle, compute `bundle_sha256`, sign with your publisher ES256 key, and submit for security review so the Danil registry countersigns it.
+
+---
+
+## 9. Why each rule exists
+
+- **Why no `{{SECRET}}` in manifests?** Manifests are versioned in Git, reviewed in PRs, and signed as public or org-wide metadata. Separating secret *slots* from secret *values* makes credential leaks in manifests structurally impossible.
+- **Why mandatory `purpose` prefix?** Without prefix enforcement, a malicious plugin could spoof audit logs under another plugin's namespace.
+- **Why derive `runs_in` instead of declaring it?** Policies like "no channel agent may run local tools" must trust where code actually runs, not where a manifest claims it runs.
+- **Why forbid `ui.screens` for `tier: "organization"`?** Full-screen iframes require origin review, CSP verification, and bridge review before rendering inside Danil surfaces. Level 2 declarative `ui.chat` components remain available without iframe review.
+- **Why forbid AI provider hosts and inference scopes?** All AI execution in plugins and automations starts inside Danil so usage, data governance, and billing stay transparent and controlled by the organization.
+- **Why forbid `conversation` as a billing unit?** Danil never charges per conversation; pricing and usage meters follow concrete, predictable resource units.

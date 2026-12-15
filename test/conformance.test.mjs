@@ -1,0 +1,46 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import {
+  REPO_ROOT,
+  discoverManifestFiles,
+  validateManifestFile,
+  runConformanceSuite,
+  deriveRunsIn,
+} from "../src/validator.mjs";
+
+test("mirrored danil-contracts conformance corpus passes completely", () => {
+  const report = runConformanceSuite();
+  assert.equal(report.ok, true, JSON.stringify(report.checks.filter((c) => !c.ok), null, 2));
+  assert.equal(report.failed, 0);
+  assert.ok(report.total >= 36, `expected at least 36 conformance checks, got ${report.total}`);
+});
+
+test("all 5 starter templates exist and pass strict validation", () => {
+  const { files, missing } = discoverManifestFiles([join(REPO_ROOT, "templates")]);
+  assert.deepEqual(missing, []);
+  const names = files.map((f) => f.replaceAll("\\", "/").split("/templates/")[1]);
+  assert.deepEqual(names, [
+    "full-ui/extension.json",
+    "http-template/extension.json",
+    "local-cli/extension.json",
+    "remote-mcp/extension.json",
+    "service-with-db/extension.json",
+  ]);
+
+  for (const file of files) {
+    const res = validateManifestFile(file, { strict: true });
+    assert.equal(res.ok, true, `${file}: ${JSON.stringify(res.errors, null, 2)}`);
+  }
+});
+
+test("deriveRunsIn covers all six runtimes", () => {
+  assert.equal(deriveRunsIn("http_template", "organization"), "third_party");
+  assert.equal(deriveRunsIn("remote_mcp", "verified"), "third_party");
+  assert.equal(deriveRunsIn("service", "first_party"), "danil_cloud");
+  assert.equal(deriveRunsIn("service", "verified"), "third_party");
+  assert.equal(deriveRunsIn("worker", "first_party"), "danil_cloud");
+  assert.equal(deriveRunsIn("danil_api", "first_party"), "danil_cloud");
+  assert.equal(deriveRunsIn("local_stdio", "verified"), "local");
+  assert.equal(deriveRunsIn("unknown"), null);
+});

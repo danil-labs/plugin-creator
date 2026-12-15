@@ -1,0 +1,167 @@
+{
+  "manifest_version": 1,
+  "id": "example.vendor.crm-studio",
+  "slug": "crm-studio",
+  "version": "1.0.0",
+  "publisher": {
+    "id": "example-crm-vendor",
+    "tier": "verified"
+  },
+  "scope": "vertical",
+  "removable": true,
+  "default_installed": false,
+  "plan_minimum": "pro",
+  "display": {
+    "name": {
+      "es": "Estudio CRM",
+      "en": "CRM Studio"
+    },
+    "summary": {
+      "es": "Plugin completo con pantallas iframe en modo bridge, tarjetas de chat, skills y conexiones.",
+      "en": "Full UI plugin with bridge-mode iframe screens, chat components, skills, and connections."
+    },
+    "icon": "assets/icon.svg"
+  },
+  "base": {
+    "axes_version": 1
+  },
+  "auth": [
+    {
+      "id": "danil_ext",
+      "kind": "danil",
+      "audience": "ext:example.vendor.crm-studio",
+      "scopes": ["crm-studio:read", "crm-studio:write"]
+    },
+    {
+      "id": "crm_sync_oauth",
+      "kind": "oauth2",
+      "provider": "example-crm-sync"
+    }
+  ],
+  "servers": [
+    {
+      "id": "crm_api",
+      "runtime": "service",
+      "auth": "danil_ext",
+      "base_url": "https://api.crm-studio.example/v1"
+    }
+  ],
+  "tools": [
+    {
+      "name": "deals_search",
+      "server": "crm_api",
+      "class": "read",
+      "idempotent": true,
+      "operation": "GET /deals/search",
+      "axes": {
+        "actor": ["person", "task_agent", "channel_agent"],
+        "effect": "read",
+        "data": ["org", "contacts_personal"],
+        "data_at": "third_party",
+        "governance": "free",
+        "cost": "none",
+        "primitive": "none",
+        "purpose": "example.vendor.crm-studio:deals_search"
+      },
+      "description": "Search CRM deals by stage, owner, or customer query.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "q": { "type": "string" },
+          "stage": {
+            "type": "string",
+            "enum": ["lead", "qualified", "proposal", "won", "lost"]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "deal_stage_update",
+      "server": "crm_api",
+      "class": "write",
+      "idempotent": true,
+      "operation": "PATCH /deals/{deal_id}",
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "write",
+        "data": ["org"],
+        "data_at": "third_party",
+        "governance": "notify",
+        "cost": "none",
+        "primitive": "none",
+        "purpose": "example.vendor.crm-studio:deal_stage_update"
+      },
+      "description": "Move a CRM deal to a new pipeline stage.",
+      "input_schema": {
+        "type": "object",
+        "required": ["deal_id", "stage"],
+        "properties": {
+          "deal_id": { "type": "string", "minLength": 1 },
+          "stage": {
+            "type": "string",
+            "enum": ["lead", "qualified", "proposal", "won", "lost"]
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "agent_connector": {
+    "tools": ["deals_search"],
+    "descriptions": {
+      "deals_search": "Look up active sales opportunities for the contacting customer."
+    },
+    "constraints": {
+      "max_calls_per_run": 4,
+      "end_user_fields_untrusted": true
+    }
+  },
+  "skills": [
+    {
+      "path": "skills/workspace-ops/SKILL.md",
+      "title": "Pipeline hygiene and deal updates"
+    }
+  ],
+  "connections": [
+    {
+      "id": "crm_source",
+      "kind": "oauth_account",
+      "title": {
+        "es": "Cuenta de sincronización CRM",
+        "en": "CRM sync account"
+      },
+      "auth": "crm_sync_oauth",
+      "providers": ["example-crm-sync"]
+    }
+  ],
+  "ui": {
+    "screens": [
+      {
+        "id": "pipeline",
+        "title": {
+          "es": "Embudo CRM",
+          "en": "CRM Pipeline"
+        },
+        "entry": "https://ui.crm-studio.example/pipeline",
+        "auth_mode": "bridge",
+        "rail_slot": "crm-studio",
+        "tools": ["deals_search", "deal_stage_update"]
+      }
+    ],
+    "chat": [
+      {
+        "id": "deal-card",
+        "resource": "ui://example.vendor.crm-studio/deal-card",
+        "for_tools": ["deals_search"],
+        "auth_mode": "bridge"
+      }
+    ]
+  },
+  "permissions": {
+    "hosts": ["api.crm-studio.example", "ui.crm-studio.example"],
+    "danil_scopes": ["crm-studio:read", "crm-studio:write"],
+    "data": ["org", "contacts_personal"],
+    "effects": ["read", "write"]
+  }
+}
