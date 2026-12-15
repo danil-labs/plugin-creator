@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import {
   REPO_ROOT,
   discoverManifestFiles,
@@ -16,7 +17,7 @@ test("mirrored danil-contracts conformance corpus passes completely", () => {
   assert.ok(report.total >= 36, `expected at least 36 conformance checks, got ${report.total}`);
 });
 
-test("all 5 starter templates exist and pass strict validation", () => {
+test("all 5 starter templates exist, pass strict validation, and resolve local asset refs", () => {
   const { files, missing } = discoverManifestFiles([join(REPO_ROOT, "templates")]);
   assert.deepEqual(missing, []);
   const names = files.map((f) => f.replaceAll("\\", "/").split("/templates/")[1]);
@@ -31,6 +32,20 @@ test("all 5 starter templates exist and pass strict validation", () => {
   for (const file of files) {
     const res = validateManifestFile(file, { strict: true });
     assert.equal(res.ok, true, `${file}: ${JSON.stringify(res.errors, null, 2)}`);
+
+    const manifest = JSON.parse(readFileSync(file, "utf8"));
+    const dir = dirname(file);
+    if (manifest.display?.icon) {
+      assert.ok(existsSync(join(dir, manifest.display.icon)), `missing icon ${manifest.display.icon}`);
+    }
+    for (const srv of manifest.servers ?? []) {
+      if (srv.openapi) {
+        assert.ok(existsSync(join(dir, srv.openapi)), `missing openapi ${srv.openapi}`);
+      }
+    }
+    for (const skill of manifest.skills ?? []) {
+      assert.ok(existsSync(join(dir, skill.path)), `missing skill ${skill.path}`);
+    }
   }
 });
 
