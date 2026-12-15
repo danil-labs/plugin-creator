@@ -1,0 +1,74 @@
+name: Validate
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  schedule:
+    # Weekly drift check against danil-labs/danil-contracts when DANIL_CONTRACTS_READ_TOKEN is configured.
+    - cron: "0 8 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: ${{ matrix.os }} · Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: ["20", "22"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Validate starter templates (strict)
+        run: node bin/plugin-creator.mjs validate templates --strict
+
+      - name: Run conformance corpus
+        run: node bin/plugin-creator.mjs conformance
+
+      - name: Run test suite
+        run: npm test
+
+  schema-sync:
+    name: Schema mirror alignment
+    runs-on: ubuntu-latest
+    env:
+      DANIL_CONTRACTS_READ_TOKEN: ${{ secrets.DANIL_CONTRACTS_READ_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verify local mirror lockfile integrity
+        run: node scripts/check-schema-sync.mjs
+
+      - name: Checkout normative danil-contracts (when token is configured)
+        if: ${{ env.DANIL_CONTRACTS_READ_TOKEN != '' }}
+        uses: actions/checkout@v4
+        with:
+          repository: danil-labs/danil-contracts
+          ref: dev
+          token: ${{ env.DANIL_CONTRACTS_READ_TOKEN }}
+          path: .danil-contracts-upstream
+          sparse-checkout: |
+            platform/extension-manifest-v1
+            platform/base-danil-v1
+
+      - name: Detect upstream misalignment against danil-contracts
+        if: ${{ env.DANIL_CONTRACTS_READ_TOKEN != '' }}
+        run: node scripts/check-schema-sync.mjs --contracts-dir .danil-contracts-upstream
+
+      - name: Notice when upstream token is unavailable (public forks / unconfigured secret)
+        if: ${{ env.DANIL_CONTRACTS_READ_TOKEN == '' }}
+        run: |
+          echo "::notice::Local mirror lockfile verified. Configure repository secret DANIL_CONTRACTS_READ_TOKEN to enable live byte-for-byte drift checks against danil-labs/danil-contracts."

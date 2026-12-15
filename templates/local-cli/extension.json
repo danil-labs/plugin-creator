@@ -1,0 +1,140 @@
+{
+  "manifest_version": 1,
+  "id": "example.tools.doc-cli",
+  "slug": "doc-cli",
+  "version": "1.0.0",
+  "publisher": {
+    "id": "example-doc-tools",
+    "tier": "verified"
+  },
+  "scope": "horizontal",
+  "removable": true,
+  "default_installed": false,
+  "plan_minimum": "pro",
+  "display": {
+    "name": {
+      "es": "Herramientas Locales de Documentos",
+      "en": "Local Document CLI"
+    },
+    "summary": {
+      "es": "Convierte archivos localmente y sincroniza metadatos a través del proxy local de Danil.",
+      "en": "Convert files locally and sync metadata through Danil's local proxy with declared hosts."
+    }
+  },
+  "base": {
+    "axes_version": 1
+  },
+  "auth": [
+    {
+      "id": "none",
+      "kind": "none"
+    },
+    {
+      "id": "doc_cloud_oauth",
+      "kind": "oauth2",
+      "provider": "example-doc-cloud"
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "doc_cli_bin",
+      "version": "1.0.0",
+      "targets": {
+        "aarch64-apple-darwin": {
+          "url": "https://downloads.doc-tools.example/releases/v1.0.0/doc-cli-macos-arm64.tar.gz",
+          "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        },
+        "x86_64-unknown-linux-gnu": {
+          "url": "https://downloads.doc-tools.example/releases/v1.0.0/doc-cli-linux-x64.tar.gz",
+          "sha256": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+        }
+      }
+    }
+  ],
+  "clis": [
+    {
+      "name": "doccli",
+      "artifact": "doc_cli_bin",
+      "hosts": ["api.doc-tools.example"]
+    }
+  ],
+  "servers": [
+    {
+      "id": "local_doc_mcp",
+      "runtime": "local_stdio",
+      "auth": "none",
+      "artifact": "doc_cli_bin",
+      "command": ["{artifact}/doccli", "mcp-serve"],
+      "launch_per": "task"
+    }
+  ],
+  "tools": [
+    {
+      "name": "document_convert",
+      "server": "local_doc_mcp",
+      "class": "write",
+      "idempotent": true,
+      "auth": "none",
+      "axes": {
+        "actor": ["task_agent"],
+        "effect": "write",
+        "data": ["files"],
+        "data_at": "local",
+        "governance": "free",
+        "cost": "none",
+        "primitive": "none",
+        "purpose": "example.tools.doc-cli:document_convert"
+      },
+      "description": "Convert a local document between Markdown, DOCX, and PDF inside the task workspace.",
+      "input_schema": {
+        "type": "object",
+        "required": ["source_path", "target_format"],
+        "properties": {
+          "source_path": { "type": "string", "minLength": 1 },
+          "target_format": { "type": "string", "enum": ["pdf", "docx", "md"] }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "document_publish_metadata",
+      "server": "local_doc_mcp",
+      "class": "write",
+      "idempotent": true,
+      "auth": "doc_cloud_oauth",
+      "axes": {
+        "actor": ["task_agent"],
+        "effect": "write",
+        "data": ["files"],
+        "data_at": "third_party",
+        "governance": "notify",
+        "cost": "none",
+        "primitive": "none",
+        "purpose": "example.tools.doc-cli:document_publish_metadata"
+      },
+      "description": "Publish document metadata to the declared cloud endpoint through the local proxy.",
+      "input_schema": {
+        "type": "object",
+        "required": ["document_id", "title"],
+        "properties": {
+          "document_id": { "type": "string", "minLength": 1 },
+          "title": { "type": "string", "minLength": 1, "maxLength": 160 }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "agent_connector": {
+    "tools": []
+  },
+  "ui": {
+    "screens": [],
+    "chat": []
+  },
+  "permissions": {
+    "hosts": ["downloads.doc-tools.example", "api.doc-tools.example"],
+    "danil_scopes": [],
+    "data": ["files"],
+    "effects": ["write"]
+  }
+}

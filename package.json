@@ -1,0 +1,48 @@
+{
+  "name": "@danil-labs/plugin-creator",
+  "version": "1.0.0",
+  "description": "Public extension-manifest-v1 schema mirror, validator CLI, starter templates, and authoring guide for Danil plugins.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "plugin-creator": "./bin/plugin-creator.mjs"
+  },
+  "exports": {
+    ".": "./src/validator.mjs"
+  },
+  "files": [
+    "LICENSE",
+    "NOTICE",
+    "README.md",
+    "SPEC.md",
+    "GUIDE.md",
+    "bin/",
+    "schema/",
+    "src/",
+    "conformance/",
+    "templates/",
+    "skills/"
+  ],
+  "scripts": {
+    "validate": "node bin/plugin-creator.mjs validate templates --strict",
+    "conformance": "node scripts/run-conformance.mjs",
+    "check:sync": "node scripts/check-schema-sync.mjs",
+    "test": "node --test --test-concurrency=1"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/danil-labs/plugin-creator.git"
+  },
+  "keywords": [
+    "danil",
+    "plugins",
+    "extensions",
+    "mcp",
+    "manifest",
+    "json-schema",
+    "validator"
+  ]
+}

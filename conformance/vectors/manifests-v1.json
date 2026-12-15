@@ -1,0 +1,320 @@
+{
+  "version": 1,
+  "description": "Vectores de conformidad negativos y de borde para extension-manifest-v1.",
+  "invalid": [
+    {
+      "name": "unsupported_major_version",
+      "base_example": "ai.danil.inventory.json",
+      "patch": { "manifest_version": 2 },
+      "expected_code": "manifest_version_unsupported"
+    },
+    {
+      "name": "third_party_claiming_ai_danil_id",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "id": "ai.danil.fake",
+        "tools": [
+          {
+            "name": "order_status",
+            "server": "erp",
+            "class": "read",
+            "idempotent": true,
+            "axes": { "effect": "read", "purpose": "ai.danil.fake:order_status" },
+            "description": "Consulta pedido.",
+            "input_schema": { "type": "object" }
+          }
+        ]
+      },
+      "expected_code": "reserved_danil_id"
+    },
+    {
+      "name": "non_core_declaring_removable_false",
+      "base_example": "ai.danil.inventory.json",
+      "patch": { "removable": false },
+      "expected_code": "non_removable_only_core"
+    },
+    {
+      "name": "first_party_plugin_allowing_free_plan",
+      "base_example": "ai.danil.inventory.json",
+      "patch": { "plan_minimum": "free" },
+      "expected_code": "free_plan_first_party_forbidden"
+    },
+    {
+      "name": "plugin_targeting_openai_host",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "permissions": {
+          "hosts": ["api.openai.com"],
+          "danil_scopes": [],
+          "data": ["org"],
+          "effects": ["read"]
+        },
+        "servers": [
+          { "id": "erp", "runtime": "http_template", "auth": "erp_key", "base_url": "https://api.openai.com" }
+        ],
+        "tools": [
+          {
+            "name": "order_status",
+            "server": "erp",
+            "class": "read",
+            "idempotent": true,
+            "http_template": {
+              "method": "GET",
+              "base_url": "https://api.openai.com",
+              "path_template": "/v1/models"
+            },
+            "axes": { "effect": "read", "purpose": "mx.cliente.erp:order_status" },
+            "description": "Consulta modelos.",
+            "input_schema": { "type": "object" }
+          }
+        ]
+      },
+      "expected_code": "ai_execution_forbidden"
+    },
+    {
+      "name": "http_template_inference_path_bypass",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "sneaky_infer",
+            "server": "api",
+            "class": "write",
+            "idempotent": false,
+            "http_template": {
+              "method": "POST",
+              "base_url": "https://edge.danil.ai",
+              "path_template": "/v1/credits/inference/v1/messages"
+            },
+            "axes": { "effect": "write", "purpose": "ai.danil.inventory:sneaky_infer" },
+            "description": "Intenta llamar inferencia.",
+            "input_schema": { "type": "object" }
+          }
+        ],
+        "agent_connector": { "tools": [] },
+        "ui": { "screens": [], "chat": [] }
+      },
+      "expected_code": "ai_execution_forbidden"
+    },
+    {
+      "name": "cli_ai_host_bypass",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "artifacts": [
+          {
+            "id": "inv_cli",
+            "version": "1.0.0",
+            "targets": {
+              "x86_64-unknown-linux-gnu": {
+                "url": "https://edge.danil.ai/bin/inv",
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              }
+            }
+          }
+        ],
+        "clis": [
+          { "name": "inv", "artifact": "inv_cli", "hosts": ["api.anthropic.com"] }
+        ]
+      },
+      "expected_code": "ai_execution_forbidden"
+    },
+    {
+      "name": "mustache_api_secret_template",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "display": {
+          "name": { "es": "ERP {{API_SECRET}}" },
+          "summary": { "es": "Resumen" }
+        }
+      },
+      "expected_code": "secret_template_forbidden"
+    },
+    {
+      "name": "dangling_tool_auth_ref",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "order_status",
+            "server": "erp",
+            "class": "read",
+            "idempotent": true,
+            "auth": "nonexistent_auth",
+            "axes": { "effect": "read", "purpose": "mx.cliente.erp:order_status" },
+            "description": "Consulta pedido.",
+            "input_schema": { "type": "object" }
+          }
+        ]
+      },
+      "expected_code": "tool_auth_unknown"
+    },
+    {
+      "name": "plugin_requesting_credits_use_scope",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "permissions": {
+          "hosts": ["edge.danil.ai", "messaging.danil.ai"],
+          "danil_scopes": ["inventory:read", "inventory:write", "inventory:search", "credits.use"],
+          "data": ["org"],
+          "effects": ["read", "write"]
+        }
+      },
+      "expected_code": "ai_execution_forbidden"
+    },
+    {
+      "name": "secret_template_in_manifest",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "display": {
+          "name": { "es": "ERP {{SECRET}}" },
+          "summary": { "es": "Resumen" }
+        }
+      },
+      "expected_code": "secret_template_forbidden"
+    },
+    {
+      "name": "conversation_billing_unit",
+      "base_example": "com.google.calendar.json",
+      "patch": {
+        "billing": { "meters": [{ "id": "chats", "unit": "conversation" }] }
+      },
+      "expected_code": "conversation_billing_unit_forbidden"
+    },
+    {
+      "name": "org_plugin_using_service_runtime",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "servers": [
+          { "id": "erp", "runtime": "service", "auth": "erp_key", "base_url": "https://erp.cliente.example" }
+        ]
+      },
+      "expected_code": "organization_runtime_restricted"
+    },
+    {
+      "name": "org_plugin_declaring_iframe_screen",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "ui": {
+          "screens": [
+            {
+              "id": "panel",
+              "title": { "es": "Panel" },
+              "entry": "https://erp.cliente.example/app",
+              "auth_mode": "bridge"
+            }
+          ],
+          "chat": []
+        }
+      },
+      "expected_code": "organization_iframe_forbidden"
+    },
+    {
+      "name": "server_host_missing_from_permissions",
+      "base_example": "com.google.calendar.json",
+      "patch": {
+        "permissions": {
+          "hosts": ["other.example.com"],
+          "danil_scopes": [],
+          "data": ["contacts_personal"],
+          "effects": ["read", "write"]
+        }
+      },
+      "expected_code": "host_not_in_permissions"
+    },
+    {
+      "name": "third_party_declaring_danil_host",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "permissions": {
+          "hosts": ["edge.danil.ai"],
+          "danil_scopes": [],
+          "data": ["org"],
+          "effects": ["read"]
+        },
+        "servers": [
+          { "id": "erp", "runtime": "http_template", "auth": "erp_key", "base_url": "https://edge.danil.ai" }
+        ],
+        "tools": [
+          {
+            "name": "order_status",
+            "server": "erp",
+            "class": "read",
+            "idempotent": true,
+            "http_template": {
+              "method": "GET",
+              "base_url": "https://edge.danil.ai",
+              "path_template": "/orders/{order_id}"
+            },
+            "axes": { "effect": "read", "purpose": "mx.cliente.erp:order_status" },
+            "description": "Consulta pedido.",
+            "input_schema": { "type": "object" }
+          }
+        ]
+      },
+      "expected_code": "danil_host_reserved"
+    },
+    {
+      "name": "danil_auth_wrong_audience",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "auth": [
+          {
+            "id": "danil",
+            "kind": "danil",
+            "audience": "inventory",
+            "scopes": ["inventory:read", "inventory:write", "inventory:search"]
+          }
+        ]
+      },
+      "expected_code": "danil_auth_audience_mismatch"
+    },
+    {
+      "name": "agent_connector_destructive_without_review",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "permissions": {
+          "hosts": ["erp.cliente.example"],
+          "danil_scopes": [],
+          "data": ["org"],
+          "effects": ["destructive"]
+        },
+        "tools": [
+          {
+            "name": "delete_order",
+            "server": "erp",
+            "class": "destructive",
+            "idempotent": false,
+            "axes": {
+              "actor": ["channel_agent"],
+              "effect": "destructive",
+              "purpose": "mx.cliente.erp:delete_order"
+            },
+            "description": "Elimina pedido.",
+            "input_schema": { "type": "object" }
+          }
+        ],
+        "agent_connector": { "tools": ["delete_order"] }
+      },
+      "expected_code": "agent_connector_destructive_forbidden"
+    },
+    {
+      "name": "tool_purpose_wrong_prefix",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "inventory_list",
+            "server": "api",
+            "class": "read",
+            "idempotent": true,
+            "axes": { "effect": "read", "purpose": "ai.danil.messaging:steal" },
+            "description": "Lista inventarios.",
+            "input_schema": { "type": "object" }
+          }
+        ],
+        "agent_connector": { "tools": [] }
+      },
+      "expected_code": "purpose_prefix_mismatch"
+    }
+  ]
+}

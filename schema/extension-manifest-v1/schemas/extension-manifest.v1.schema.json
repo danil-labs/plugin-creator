@@ -1,0 +1,445 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://danil.ai/contracts/platform/extension-manifest-v1/schemas/extension-manifest.v1.schema.json",
+  "title": "Danil Extension Manifest v1",
+  "description": "Manifiesto declarativo v1 para el núcleo y cualquier plugin de Danil. Cuatro caras fijas (Trabajo, Canal, UI, Auth) y una cara opcional (Conexiones). Sin capacidad de ejecución de IA propia.",
+  "type": "object",
+  "required": [
+    "manifest_version",
+    "id",
+    "version",
+    "publisher",
+    "scope",
+    "display",
+    "base",
+    "auth",
+    "servers",
+    "tools",
+    "agent_connector",
+    "ui",
+    "permissions"
+  ],
+  "properties": {
+    "manifest_version": {
+      "oneOf": [
+        { "const": 1 },
+        { "type": "string", "pattern": "^1\\.[0-9]+$" }
+      ]
+    },
+    "id": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 96,
+      "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z0-9-]+)+$"
+    },
+    "slug": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 32,
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[A-Za-z0-9.-]+)?$"
+    },
+    "publisher": {
+      "type": "object",
+      "required": ["id", "tier"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "tier": { "type": "string", "enum": ["first_party", "verified", "organization"] }
+      },
+      "additionalProperties": false
+    },
+    "scope": {
+      "type": "string",
+      "enum": ["horizontal", "vertical"]
+    },
+    "removable": {
+      "type": "boolean"
+    },
+    "default_installed": {
+      "type": "boolean"
+    },
+    "plan_minimum": {
+      "type": "string",
+      "enum": ["free", "pro", "team", "enterprise"]
+    },
+    "display": {
+      "type": "object",
+      "required": ["name", "summary"],
+      "properties": {
+        "name": { "$ref": "#/$defs/localizedText" },
+        "summary": { "$ref": "#/$defs/localizedText" },
+        "icon": { "type": "string", "minLength": 1, "maxLength": 256 }
+      },
+      "additionalProperties": false
+    },
+    "base": {
+      "type": "object",
+      "required": ["axes_version"],
+      "properties": {
+        "axes_version": { "const": 1 }
+      },
+      "additionalProperties": false
+    },
+    "auth": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/authMethod" }
+    },
+    "servers": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/serverSpec" }
+    },
+    "tools": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/toolSpec" }
+    },
+    "agent_connector": {
+      "type": "object",
+      "description": "Cara Canal: mini-MCP para agentes de canal. Queda dormida si la organización no tiene agente de canal.",
+      "required": ["tools"],
+      "properties": {
+        "tools": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "uniqueItems": true
+        },
+        "descriptions": {
+          "type": "object",
+          "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 160 }
+        },
+        "constraints": {
+          "type": "object",
+          "properties": {
+            "max_calls_per_run": { "type": "integer", "minimum": 1, "maximum": 50 },
+            "end_user_fields_untrusted": { "type": "boolean" },
+            "reviewed_destructive_tools": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1, "maxLength": 64 },
+              "uniqueItems": true
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1, "maxLength": 256 },
+          "title": { "type": "string", "minLength": 1, "maxLength": 128 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "clis": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "artifact"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$" },
+          "artifact": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "hosts": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/hostname" },
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "version", "targets"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "version": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "targets": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": ["url", "sha256"],
+              "properties": {
+                "url": { "type": "string", "pattern": "^https://" },
+                "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "ui": {
+      "type": "object",
+      "description": "Cara UI: pantallas nivel 1 (iframe con puente, solo revisados) y componentes nivel 2 declarados.",
+      "required": ["screens", "chat"],
+      "properties": {
+        "screens": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "title", "entry", "auth_mode"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+              "title": { "$ref": "#/$defs/localizedText" },
+              "entry": { "type": "string", "pattern": "^https://" },
+              "auth_mode": { "type": "string", "enum": ["bridge", "valet"] },
+              "rail_slot": { "type": "string", "minLength": 1, "maxLength": 32 },
+              "tools": {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1, "maxLength": 64 },
+                "uniqueItems": true
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "chat": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "resource", "for_tools"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+              "resource": { "type": "string", "pattern": "^ui://" },
+              "for_tools": {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1, "maxLength": 64 },
+                "minItems": 1,
+                "uniqueItems": true
+              },
+              "auth_mode": { "type": "string", "enum": ["bridge", "valet"] }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "connections": {
+      "type": "array",
+      "description": "Cara opcional Conexiones: qué permite conectar el plugin (canales, cuentas externas, sitios).",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "title"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+          "kind": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "title": { "$ref": "#/$defs/localizedText" },
+          "auth": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "providers": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1, "maxLength": 64 },
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type"],
+        "properties": {
+          "type": { "type": "string", "pattern": "^ai\\.danil\\.extensions\\.[a-z0-9_.-]+\\.v[0-9]+$" },
+          "description": { "type": "string", "maxLength": 200 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "billing": {
+      "type": "object",
+      "properties": {
+        "meters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "unit"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,63}$" },
+              "unit": { "type": "string", "minLength": 1, "maxLength": 32 }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "permissions": {
+      "type": "object",
+      "required": ["hosts", "danil_scopes", "data", "effects"],
+      "properties": {
+        "hosts": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/hostname" },
+          "uniqueItems": true
+        },
+        "danil_scopes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 96 },
+          "uniqueItems": true
+        },
+        "data": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "uniqueItems": true
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "$ref": "../../base-danil-v1/schemas/base-danil.v1.schema.json#/$defs/effect"
+          },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "integrity": {
+      "type": "object",
+      "required": ["bundle_sha256", "signatures"],
+      "properties": {
+        "bundle_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "signatures": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["by", "kid", "jws"],
+            "properties": {
+              "by": { "type": "string", "enum": ["publisher", "danil-registry"] },
+              "kid": { "type": "string", "minLength": 1, "maxLength": 128 },
+              "jws": { "type": "string", "minLength": 16 }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "localizedText": {
+      "type": "object",
+      "required": ["es"],
+      "properties": {
+        "es": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "en": { "type": "string", "minLength": 1, "maxLength": 240 }
+      },
+      "additionalProperties": false
+    },
+    "hostname": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 253,
+      "pattern": "^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$"
+    },
+    "authMethod": {
+      "type": "object",
+      "required": ["id", "kind"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+        "kind": { "type": "string", "enum": ["danil", "oauth2", "secret", "none"] },
+        "audience": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "scopes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 96 },
+          "uniqueItems": true
+        },
+        "provider": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "slots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "inject"],
+            "properties": {
+              "name": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+              "inject": {
+                "type": "object",
+                "required": ["as", "name"],
+                "properties": {
+                  "as": { "type": "string", "enum": ["header", "query", "bearer"] },
+                  "name": { "type": "string", "minLength": 1, "maxLength": 64 }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "serverSpec": {
+      "type": "object",
+      "required": ["id", "runtime", "auth"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+        "runtime": {
+          "type": "string",
+          "enum": ["http_template", "remote_mcp", "service", "worker", "local_stdio", "danil_api"]
+        },
+        "auth": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "base_url": { "type": "string", "pattern": "^https://" },
+        "remote_url": { "type": "string", "pattern": "^https://" },
+        "openapi": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "worker_name": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "artifact": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "command": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "minItems": 1
+        },
+        "launch_per": { "type": "string", "enum": ["task", "workspace"] }
+      },
+      "additionalProperties": false
+    },
+    "toolSpec": {
+      "type": "object",
+      "required": ["name", "server", "class", "idempotent", "axes", "description", "input_schema"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+        "server": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "class": { "type": "string", "enum": ["read", "write", "payment", "destructive"] },
+        "idempotent": { "type": "boolean" },
+        "auth": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "operation": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "remote_tool": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "http_template": {
+          "type": "object",
+          "required": ["method", "base_url", "path_template"],
+          "properties": {
+            "method": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+            "base_url": { "type": "string", "pattern": "^https://" },
+            "path_template": { "type": "string", "pattern": "^/" },
+            "query_template": { "type": "object" },
+            "body_template": { "type": "object" },
+            "allowed_param_headers": { "type": "array", "items": { "type": "string" } },
+            "auth_mode": { "type": "string", "enum": ["connection", "none"] }
+          },
+          "additionalProperties": true
+        },
+        "axes": {
+          "$ref": "../../base-danil-v1/schemas/base-danil.v1.schema.json#/$defs/declaredToolAxes"
+        },
+        "description": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "help": { "type": "string", "minLength": 1, "maxLength": 4096 },
+        "input_schema": { "type": "object" },
+        "output_schema": { "type": "object" },
+        "meter": { "type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,63}$" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

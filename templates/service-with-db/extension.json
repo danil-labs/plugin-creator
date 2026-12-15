@@ -1,0 +1,144 @@
+{
+  "manifest_version": 1,
+  "id": "example.vendor.orders-hub",
+  "slug": "orders-hub",
+  "version": "1.0.0",
+  "publisher": {
+    "id": "example-orders-vendor",
+    "tier": "verified"
+  },
+  "scope": "vertical",
+  "removable": true,
+  "default_installed": false,
+  "plan_minimum": "pro",
+  "display": {
+    "name": {
+      "es": "Centro de Pedidos",
+      "en": "Orders Hub"
+    },
+    "summary": {
+      "es": "Microservicio con base de datos propia que gestiona pedidos y emite eventos hacia Danil.",
+      "en": "Publisher-hosted service with its own database managing orders and emitting events to Danil."
+    }
+  },
+  "base": {
+    "axes_version": 1
+  },
+  "auth": [
+    {
+      "id": "danil_ext",
+      "kind": "danil",
+      "audience": "ext:example.vendor.orders-hub",
+      "scopes": ["orders-hub:read", "orders-hub:write"]
+    }
+  ],
+  "servers": [
+    {
+      "id": "orders_service",
+      "runtime": "service",
+      "auth": "danil_ext",
+      "base_url": "https://api.orders-hub.example/v1",
+      "openapi": "openapi.json"
+    }
+  ],
+  "tools": [
+    {
+      "name": "orders_list",
+      "server": "orders_service",
+      "class": "read",
+      "idempotent": true,
+      "operation": "GET /orders",
+      "axes": {
+        "actor": ["person", "task_agent", "channel_agent"],
+        "effect": "read",
+        "data": ["org", "contacts_personal"],
+        "data_at": "third_party",
+        "governance": "free",
+        "cost": "none",
+        "primitive": "none",
+        "purpose": "example.vendor.orders-hub:orders_list"
+      },
+      "description": "List recent orders for the calling organization filtered by status.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["pending", "paid", "shipped", "cancelled"]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "order_create",
+      "server": "orders_service",
+      "class": "write",
+      "idempotent": false,
+      "operation": "POST /orders",
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "write",
+        "data": ["org", "contacts_personal"],
+        "data_at": "third_party",
+        "governance": "notify",
+        "cost": "none",
+        "primitive": "none",
+        "purpose": "example.vendor.orders-hub:order_create"
+      },
+      "description": "Create a new order record in the publisher's tenant-isolated database.",
+      "input_schema": {
+        "type": "object",
+        "required": ["customer_ref", "items"],
+        "properties": {
+          "customer_ref": { "type": "string", "minLength": 1 },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["sku", "qty"],
+              "properties": {
+                "sku": { "type": "string", "minLength": 1 },
+                "qty": { "type": "integer", "minimum": 1 }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "agent_connector": {
+    "tools": ["orders_list"],
+    "descriptions": {
+      "orders_list": "Look up recent customer orders and fulfillment statuses."
+    },
+    "constraints": {
+      "max_calls_per_run": 6,
+      "end_user_fields_untrusted": true
+    }
+  },
+  "events": [
+    {
+      "type": "ai.danil.extensions.orders_hub.order_shipped.v1",
+      "description": "Emitted when an order transitions to shipped so Danil automations can react."
+    }
+  ],
+  "ui": {
+    "screens": [],
+    "chat": []
+  },
+  "permissions": {
+    "hosts": ["api.orders-hub.example"],
+    "danil_scopes": ["orders-hub:read", "orders-hub:write"],
+    "data": ["org", "contacts_personal"],
+    "effects": ["read", "write"]
+  }
+}

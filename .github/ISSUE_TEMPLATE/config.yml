@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Read the specification
+    url: https://github.com/danil-labs/plugin-creator/blob/main/SPEC.md
+    about: Normative mirror of extension-manifest-v1 and Base Danil axes.
+  - name: Read the authoring guide
+    url: https://github.com/danil-labs/plugin-creator/blob/main/GUIDE.md
+    about: Four faces, axes, auth, local proxy, declared hosts, publishing, and local dev mode.
