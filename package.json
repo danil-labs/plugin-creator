@@ -27,7 +27,7 @@
     "validate": "node bin/plugin-creator.mjs validate templates --strict",
     "conformance": "node scripts/run-conformance.mjs",
     "check:sync": "node scripts/check-schema-sync.mjs",
-    "test": "node --test --test-concurrency=1 test/*.test.mjs"
+    "test": "node --test --test-concurrency=1"
   },
   "engines": {
     "node": ">=20"
