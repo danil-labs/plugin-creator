@@ -1,0 +1,128 @@
+{
+  "manifest_version": 1,
+  "id": "ai.danil.inventory",
+  "slug": "inventory",
+  "version": "1.0.0",
+  "publisher": { "id": "danil", "tier": "first_party" },
+  "scope": "vertical",
+  "removable": true,
+  "default_installed": false,
+  "plan_minimum": "pro",
+  "display": {
+    "name": { "es": "Inventario", "en": "Inventory" },
+    "summary": {
+      "es": "Catálogos de productos y servicios, existencias, imágenes y búsqueda híbrida para equipo y canales.",
+      "en": "Product and service catalogs, stock, images and hybrid search for team and channels."
+    }
+  },
+  "base": { "axes_version": 1 },
+  "auth": [
+    {
+      "id": "danil",
+      "kind": "danil",
+      "audience": "ext:ai.danil.inventory",
+      "scopes": ["inventory:read", "inventory:write", "inventory:search"]
+    }
+  ],
+  "servers": [
+    {
+      "id": "api",
+      "runtime": "service",
+      "auth": "danil",
+      "base_url": "https://edge.danil.ai/v1/inventory",
+      "openapi": "contracts/openapi.json"
+    }
+  ],
+  "tools": [
+    {
+      "name": "inventory_list",
+      "server": "api",
+      "class": "read",
+      "idempotent": true,
+      "operation": "GET /inventories",
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "read",
+        "purpose": "ai.danil.inventory:list"
+      },
+      "description": "Lista los inventarios de la organización.",
+      "input_schema": { "type": "object", "properties": {}, "additionalProperties": false }
+    },
+    {
+      "name": "inventory_items_search",
+      "server": "api",
+      "class": "read",
+      "idempotent": true,
+      "operation": "GET /inventories/{inventory_id}/items/search",
+      "axes": {
+        "actor": ["person", "task_agent", "channel_agent"],
+        "effect": "read",
+        "purpose": "ai.danil.inventory:items_search"
+      },
+      "description": "Busca artículos en un inventario por texto y tipo.",
+      "input_schema": {
+        "type": "object",
+        "required": ["inventory_id"],
+        "properties": {
+          "inventory_id": { "type": "string" },
+          "q": { "type": "string" },
+          "type": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inventory_item_update",
+      "server": "api",
+      "class": "write",
+      "idempotent": true,
+      "operation": "PATCH /items/{item_id}",
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "write",
+        "purpose": "ai.danil.inventory:item_update"
+      },
+      "description": "Actualiza precio, existencia o datos de un artículo.",
+      "input_schema": {
+        "type": "object",
+        "required": ["item_id"],
+        "properties": {
+          "item_id": { "type": "string" },
+          "name": { "type": "string" },
+          "price": { "type": "string" },
+          "stock": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "agent_connector": {
+    "tools": ["inventory_items_search"],
+    "descriptions": {
+      "inventory_items_search": "Consulta el catálogo de productos y precios para responder al cliente."
+    },
+    "constraints": {
+      "max_calls_per_run": 6,
+      "end_user_fields_untrusted": true
+    }
+  },
+  "ui": {
+    "screens": [
+      {
+        "id": "catalogo",
+        "title": { "es": "Inventario", "en": "Inventory" },
+        "entry": "https://messaging.danil.ai/inventory",
+        "auth_mode": "bridge",
+        "rail_slot": "inventory",
+        "tools": ["inventory_list", "inventory_items_search", "inventory_item_update"]
+      }
+    ],
+    "chat": []
+  },
+  "permissions": {
+    "hosts": ["edge.danil.ai", "messaging.danil.ai"],
+    "danil_scopes": ["inventory:read", "inventory:write", "inventory:search"],
+    "data": ["org"],
+    "effects": ["read", "write"]
+  }
+}

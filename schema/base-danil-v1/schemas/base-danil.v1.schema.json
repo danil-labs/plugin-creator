@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://danil.ai/contracts/platform/base-danil-v1/schemas/base-danil.v1.schema.json",
+  "title": "Danil Base Danil Axes v1",
+  "description": "Sistema de coordenadas de ejes de la Base Danil (axes_version: 1). En fase 1 son obligatorios effect y purpose; actor, data, data_at, governance, cost y primitive son opcionales de adopción progresiva. runs_in nunca se declara en el manifiesto (se deriva del runtime).",
+  "$defs": {
+    "actor": {
+      "type": "string",
+      "enum": ["task_agent", "channel_agent", "person"]
+    },
+    "effect": {
+      "type": "string",
+      "enum": ["read", "write", "external_send", "payment", "destructive", "admin"]
+    },
+    "data": {
+      "type": "string",
+      "enum": ["contacts_personal", "org", "files", "none"]
+    },
+    "runsIn": {
+      "type": "string",
+      "enum": ["danil_cloud", "org_vm", "local", "third_party"]
+    },
+    "dataAt": {
+      "type": "string",
+      "enum": ["danil_cloud", "org_vm", "local", "third_party"]
+    },
+    "governance": {
+      "type": "string",
+      "enum": ["free", "notify", "approval"]
+    },
+    "cost": {
+      "type": "string",
+      "pattern": "^(?:none|meter:[a-z][a-z0-9_.-]{0,63})$"
+    },
+    "primitive": {
+      "type": "string",
+      "enum": ["tasks", "channels", "memory", "automations", "extensions", "org", "compute", "none"]
+    },
+    "purpose": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 160,
+      "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z0-9-]+)*:[a-z][a-z0-9_.-]{0,63}$"
+    },
+    "declaredToolAxes": {
+      "type": "object",
+      "description": "Punto de una herramienta declarado por un plugin en su manifiesto. Solo effect y purpose son obligatorios en v1; runs_in está prohibido porque lo deriva el validador desde server.runtime.",
+      "required": ["effect", "purpose"],
+      "properties": {
+        "actor": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/actor" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "effect": { "$ref": "#/$defs/effect" },
+        "data": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/data" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "data_at": { "$ref": "#/$defs/dataAt" },
+        "governance": { "$ref": "#/$defs/governance" },
+        "cost": { "$ref": "#/$defs/cost" },
+        "primitive": { "$ref": "#/$defs/primitive" },
+        "purpose": { "$ref": "#/$defs/purpose" }
+      },
+      "additionalProperties": false
+    },
+    "evaluatedToolAxes": {
+      "type": "object",
+      "description": "Punto de una herramienta tras evaluar e inyectar runs_in derivado del runtime.",
+      "required": ["effect", "purpose", "runs_in"],
+      "properties": {
+        "actor": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/actor" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "effect": { "$ref": "#/$defs/effect" },
+        "data": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/data" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "runs_in": { "$ref": "#/$defs/runsIn" },
+        "data_at": { "$ref": "#/$defs/dataAt" },
+        "governance": { "$ref": "#/$defs/governance" },
+        "cost": { "$ref": "#/$defs/cost" },
+        "primitive": { "$ref": "#/$defs/primitive" },
+        "purpose": { "$ref": "#/$defs/purpose" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

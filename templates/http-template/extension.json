@@ -1,0 +1,149 @@
+{
+  "manifest_version": 1,
+  "id": "example.org.orders-erp",
+  "slug": "orders-erp",
+  "version": "1.0.0",
+  "publisher": {
+    "id": "org_example_publisher",
+    "tier": "organization"
+  },
+  "scope": "vertical",
+  "removable": true,
+  "default_installed": false,
+  "display": {
+    "name": {
+      "es": "ERP de Pedidos",
+      "en": "Orders ERP"
+    },
+    "summary": {
+      "es": "Consulta pedidos y existencias en el ERP interno mediante plantillas HTTP seguras.",
+      "en": "Look up orders and stock in the internal ERP via declarative HTTP templates."
+    }
+  },
+  "base": {
+    "axes_version": 1
+  },
+  "auth": [
+    {
+      "id": "erp_api_key",
+      "kind": "secret",
+      "slots": [
+        {
+          "name": "api_key",
+          "inject": {
+            "as": "header",
+            "name": "X-Api-Key"
+          }
+        }
+      ]
+    }
+  ],
+  "servers": [
+    {
+      "id": "erp_api",
+      "runtime": "http_template",
+      "auth": "erp_api_key",
+      "base_url": "https://api.orders-erp.example"
+    }
+  ],
+  "tools": [
+    {
+      "name": "order_status_get",
+      "server": "erp_api",
+      "class": "read",
+      "idempotent": true,
+      "http_template": {
+        "method": "GET",
+        "base_url": "https://api.orders-erp.example",
+        "path_template": "/v1/orders/{order_id}",
+        "auth_mode": "connection"
+      },
+      "axes": {
+        "actor": ["person", "task_agent", "channel_agent"],
+        "effect": "read",
+        "data": ["contacts_personal", "org"],
+        "data_at": "third_party",
+        "governance": "free",
+        "cost": "none",
+        "primitive": "none",
+        "purpose": "example.org.orders-erp:order_status_get"
+      },
+      "description": "Fetch the status and delivery date of an order by its order ID.",
+      "input_schema": {
+        "type": "object",
+        "required": ["order_id"],
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "order_note_add",
+      "server": "erp_api",
+      "class": "write",
+      "idempotent": false,
+      "http_template": {
+        "method": "POST",
+        "base_url": "https://api.orders-erp.example",
+        "path_template": "/v1/orders/{order_id}/notes",
+        "body_template": {
+          "note": "{note}"
+        },
+        "auth_mode": "connection"
+      },
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "write",
+        "data": ["org"],
+        "data_at": "third_party",
+        "governance": "notify",
+        "cost": "none",
+        "primitive": "none",
+        "purpose": "example.org.orders-erp:order_note_add"
+      },
+      "description": "Append an internal fulfillment note to an existing order.",
+      "input_schema": {
+        "type": "object",
+        "required": ["order_id", "note"],
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "agent_connector": {
+    "tools": ["order_status_get"],
+    "descriptions": {
+      "order_status_get": "Check a customer's order status and estimated delivery date."
+    },
+    "constraints": {
+      "max_calls_per_run": 4,
+      "end_user_fields_untrusted": true
+    }
+  },
+  "ui": {
+    "screens": [],
+    "chat": []
+  },
+  "permissions": {
+    "hosts": ["api.orders-erp.example"],
+    "danil_scopes": [],
+    "data": ["contacts_personal", "org"],
+    "effects": ["read", "write"]
+  }
+}

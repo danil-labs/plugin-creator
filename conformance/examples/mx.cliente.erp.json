@@ -1,0 +1,71 @@
+{
+  "manifest_version": 1,
+  "id": "mx.cliente.erp",
+  "slug": "cliente-erp",
+  "version": "1.0.0",
+  "publisher": { "id": "org_01M62EXAMPLE000000000000", "tier": "organization" },
+  "scope": "vertical",
+  "removable": true,
+  "default_installed": false,
+  "display": {
+    "name": { "es": "ERP Privado" },
+    "summary": { "es": "Consulta pedidos y existencias del ERP interno de la organización." }
+  },
+  "base": { "axes_version": 1 },
+  "auth": [
+    {
+      "id": "erp_key",
+      "kind": "secret",
+      "slots": [
+        { "name": "api_key", "inject": { "as": "header", "name": "X-Api-Key" } }
+      ]
+    }
+  ],
+  "servers": [
+    {
+      "id": "erp",
+      "runtime": "http_template",
+      "auth": "erp_key",
+      "base_url": "https://erp.cliente.example"
+    }
+  ],
+  "tools": [
+    {
+      "name": "order_status",
+      "server": "erp",
+      "class": "read",
+      "idempotent": true,
+      "http_template": {
+        "method": "GET",
+        "base_url": "https://erp.cliente.example",
+        "path_template": "/orders/{order_id}"
+      },
+      "axes": {
+        "actor": ["person", "task_agent", "channel_agent"],
+        "effect": "read",
+        "purpose": "mx.cliente.erp:order_status"
+      },
+      "description": "Consulta el estado de un pedido por número.",
+      "input_schema": {
+        "type": "object",
+        "required": ["order_id"],
+        "properties": { "order_id": { "type": "string" } },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "agent_connector": {
+    "tools": ["order_status"],
+    "constraints": { "max_calls_per_run": 4, "end_user_fields_untrusted": true }
+  },
+  "ui": {
+    "screens": [],
+    "chat": []
+  },
+  "permissions": {
+    "hosts": ["erp.cliente.example"],
+    "danil_scopes": [],
+    "data": ["contacts_personal"],
+    "effects": ["read"]
+  }
+}

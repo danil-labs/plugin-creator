@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "description": "Vectores de conformidad de Base Danil v1: ejes mínimos (effect + purpose) y adopción progresiva.",
+  "valid": [
+    {
+      "name": "minimal_read_inventory",
+      "context": {
+        "pluginId": "ai.danil.inventory",
+        "toolClass": "read",
+        "runtime": "service",
+        "publisherTier": "first_party"
+      },
+      "axes": {
+        "effect": "read",
+        "purpose": "ai.danil.inventory:items_search"
+      },
+      "expected_runs_in": "danil_cloud"
+    },
+    {
+      "name": "minimal_write_remote_mcp",
+      "context": {
+        "pluginId": "com.google.calendar",
+        "toolClass": "write",
+        "runtime": "remote_mcp",
+        "publisherTier": "verified"
+      },
+      "axes": {
+        "effect": "write",
+        "purpose": "com.google.calendar:create_event"
+      },
+      "expected_runs_in": "third_party"
+    },
+    {
+      "name": "full_axes_external_send_first_party",
+      "context": {
+        "pluginId": "ai.danil.messaging",
+        "toolClass": "write",
+        "runtime": "service",
+        "publisherTier": "first_party"
+      },
+      "axes": {
+        "actor": ["channel_agent", "person"],
+        "effect": "external_send",
+        "data": ["contacts_personal"],
+        "data_at": "danil_cloud",
+        "governance": "free",
+        "cost": "none",
+        "primitive": "channels",
+        "purpose": "ai.danil.messaging:send_message"
+      },
+      "expected_runs_in": "danil_cloud"
+    },
+    {
+      "name": "payment_with_approval_governance",
+      "context": {
+        "pluginId": "com.stripe.payments",
+        "toolClass": "payment",
+        "runtime": "worker",
+        "publisherTier": "first_party"
+      },
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "payment",
+        "governance": "approval",
+        "purpose": "com.stripe.payments:create_payment_link"
+      },
+      "expected_runs_in": "danil_cloud"
+    },
+    {
+      "name": "local_stdio_runs_in_local",
+      "context": {
+        "pluginId": "ai.danil.office",
+        "toolClass": "write",
+        "runtime": "local_stdio",
+        "publisherTier": "first_party"
+      },
+      "axes": {
+        "effect": "write",
+        "purpose": "ai.danil.office:convert_document"
+      },
+      "expected_runs_in": "local"
+    }
+  ],
+  "invalid": [
+    {
+      "name": "missing_purpose",
+      "context": { "pluginId": "ai.danil.inventory", "toolClass": "read", "runtime": "service", "publisherTier": "first_party" },
+      "axes": { "effect": "read" },
+      "expected_code": "purpose_invalid_format"
+    },
+    {
+      "name": "purpose_wrong_prefix",
+      "context": { "pluginId": "com.google.calendar", "toolClass": "read", "runtime": "remote_mcp", "publisherTier": "verified" },
+      "axes": { "effect": "read", "purpose": "ai.danil.inventory:spoof" },
+      "expected_code": "purpose_prefix_mismatch"
+    },
+    {
+      "name": "declared_runs_in_rejected",
+      "context": { "pluginId": "com.google.calendar", "toolClass": "read", "runtime": "remote_mcp", "publisherTier": "verified" },
+      "axes": { "effect": "read", "runs_in": "danil_cloud", "purpose": "com.google.calendar:list_events" },
+      "expected_code": "runs_in_forbidden_in_manifest"
+    },
+    {
+      "name": "payment_effect_with_write_class",
+      "context": { "pluginId": "mx.cliente.erp", "toolClass": "write", "runtime": "http_template", "publisherTier": "organization" },
+      "axes": { "effect": "payment", "purpose": "mx.cliente.erp:charge" },
+      "expected_code": "effect_class_mismatch"
+    },
+    {
+      "name": "destructive_class_with_write_effect",
+      "context": { "pluginId": "mx.cliente.erp", "toolClass": "destructive", "runtime": "http_template", "publisherTier": "organization" },
+      "axes": { "effect": "write", "purpose": "mx.cliente.erp:delete_order" },
+      "expected_code": "effect_class_mismatch"
+    },
+    {
+      "name": "read_class_with_write_effect",
+      "context": { "pluginId": "mx.cliente.erp", "toolClass": "read", "runtime": "http_template", "publisherTier": "organization" },
+      "axes": { "effect": "write", "purpose": "mx.cliente.erp:mutate_via_read" },
+      "expected_code": "effect_class_mismatch"
+    },
+    {
+      "name": "payment_with_free_governance",
+      "context": { "pluginId": "com.stripe.payments", "toolClass": "payment", "runtime": "worker", "publisherTier": "first_party" },
+      "axes": { "effect": "payment", "governance": "free", "purpose": "com.stripe.payments:charge" },
+      "expected_code": "governance_below_minimum"
+    },
+    {
+      "name": "third_party_declaring_danil_primitive",
+      "context": { "pluginId": "mx.cliente.erp", "toolClass": "read", "runtime": "http_template", "publisherTier": "organization" },
+      "axes": { "effect": "read", "primitive": "channels", "purpose": "mx.cliente.erp:read" },
+      "expected_code": "primitive_reserved_first_party"
+    }
+  ]
+}

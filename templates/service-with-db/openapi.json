@@ -1,0 +1,79 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Orders Hub Plugin API",
+    "version": "1.0.0",
+    "description": "Reference OpenAPI 3.1 contract for the service-with-db starter template."
+  },
+  "servers": [
+    {
+      "url": "https://api.orders-hub.example/v1"
+    }
+  ],
+  "paths": {
+    "/orders": {
+      "get": {
+        "operationId": "orders_list",
+        "summary": "List orders scoped to the JWT org claim",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["pending", "paid", "shipped", "cancelled"]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of orders for the authenticated organization"
+          }
+        }
+      },
+      "post": {
+        "operationId": "order_create",
+        "summary": "Create an order scoped to the JWT org claim",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["customer_ref", "items"],
+                "properties": {
+                  "customer_ref": { "type": "string" },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["sku", "qty"],
+                      "properties": {
+                        "sku": { "type": "string" },
+                        "qty": { "type": "integer", "minimum": 1 }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Order created"
+          }
+        }
+      }
+    }
+  }
+}
