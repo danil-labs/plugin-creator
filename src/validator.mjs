@@ -62,13 +62,19 @@ export function validateManifestObject(manifest, { strict = true } = {}) {
     }),
   );
 
-  const ruleResult = validateExtensionManifest(manifest);
-  const ruleErrors = ruleResult.errors.map((err) => ({
-    source: "contract",
-    code: err.code,
-    path: "$",
-    detail: err.detail,
-  }));
+  // Guard against malformed structural types (e.g. tools: [null] or auth: 123) that would
+  // throw inside contract.mjs; schemaErrors already reports every type violation precisely.
+  const hasStructuralTypeError = schemaErrors.some((e) => e.detail.startsWith("type "));
+  let ruleErrors = [];
+  if (!hasStructuralTypeError) {
+    const ruleResult = validateExtensionManifest(manifest);
+    ruleErrors = ruleResult.errors.map((err) => ({
+      source: "contract",
+      code: err.code,
+      path: "$",
+      detail: err.detail,
+    }));
+  }
 
   const errors = [...schemaErrors, ...ruleErrors];
   return {

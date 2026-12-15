@@ -67,7 +67,35 @@ test("CLI validate rejects secret templates, undeclared hosts, and unknown stric
       JSON.stringify(secretPayload),
     );
 
-    // 2. Future additive field rejected in --strict, accepted in --lenient
+    // 2. Undeclared host rejected
+    const undeclaredHost = {
+      ...base,
+      permissions: {
+        ...base.permissions,
+        hosts: ["other.orders-erp.example"],
+      },
+    };
+    const hostFile = join(dir, "undeclared-host.json");
+    writeFileSync(hostFile, JSON.stringify(undeclaredHost, null, 2));
+    const hostRes = runCli(["validate", hostFile, "--strict", "--json"]);
+    assert.equal(hostRes.status, 1);
+    const hostPayload = JSON.parse(hostRes.stdout);
+    assert.ok(
+      hostPayload.results[0].errors.some((e) => e.code === "host_not_in_permissions"),
+      JSON.stringify(hostPayload),
+    );
+
+    // 3. Malformed collection/root types return structured schema errors without crashing
+    const badTypes = { ...base, auth: 123, tools: [null] };
+    const badTypesFile = join(dir, "bad-types.json");
+    writeFileSync(badTypesFile, JSON.stringify(badTypes, null, 2));
+    const badTypesRes = runCli(["validate", badTypesFile, "--strict", "--json"]);
+    assert.equal(badTypesRes.status, 1);
+    const badTypesPayload = JSON.parse(badTypesRes.stdout);
+    assert.equal(badTypesPayload.ok, false);
+    assert.ok(badTypesPayload.results[0].schema_errors.length >= 2);
+
+    // 4. Future additive field rejected in --strict, accepted in --lenient
     const futureMinor = {
       ...base,
       manifest_version: "1.2",
@@ -78,7 +106,7 @@ test("CLI validate rejects secret templates, undeclared hosts, and unknown stric
     assert.equal(runCli(["validate", futureFile, "--strict"]).status, 1);
     assert.equal(runCli(["validate", futureFile, "--lenient"]).status, 0);
 
-    // 3. Invalid JSON syntax exits 1 with parse error code
+    // 5. Invalid JSON syntax exits 1 with parse error code
     const brokenFile = join(dir, "broken.json");
     writeFileSync(brokenFile, "{ not valid json");
     const brokenRes = runCli(["validate", brokenFile, "--json"]);
@@ -86,7 +114,7 @@ test("CLI validate rejects secret templates, undeclared hosts, and unknown stric
     const brokenPayload = JSON.parse(brokenRes.stdout);
     assert.equal(brokenPayload.results[0].errors[0].code, "manifest_json_parse_error");
 
-    // 4. Missing path exits 2
+    // 6. Missing path exits 2
     assert.equal(runCli(["validate", join(dir, "does-not-exist.json")]).status, 2);
   } finally {
     rmSync(dir, { recursive: true, force: true });
