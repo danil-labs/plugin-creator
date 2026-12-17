@@ -442,30 +442,109 @@ export function validateExtensionManifest(manifest) {
     }
   }
 
-  // UI face (incluye referencias cruzadas a tools)
-  const screens = manifest.ui?.screens ?? [];
-  if (tier === "organization" && screens.length > 0) {
-    errors.push({
-      code: "organization_iframe_forbidden",
-      detail:
-        "tier=organization no puede declarar pantallas iframe de nivel 1 (solo componentes declarados)",
-    });
-  }
-  for (const scr of screens) {
-    const host = extractHttpsHost(scr.entry);
-    if (!host) {
+  // UI face (5 lugares cerrados + 2 niveles: declared por defecto / único para tier=organization, iframe solo revisados)
+  const effectiveRender = (item) => {
+    if (item?.render === "declared" || item?.render === "iframe") return item.render;
+    if (item?.entry || item?.resource) return "iframe";
+    return "declared";
+  };
+
+  const validateDeclaredView = (view, sourceLabel) => {
+    if (!view || typeof view !== "object" || Array.isArray(view)) {
       errors.push({
-        code: "ui_screen_url_invalid",
-        detail: `screen '${scr.id}' exige entry HTTPS válido`,
+        code: "ui_declared_view_required",
+        detail: `${sourceLabel} con render=declared exige objeto view`,
       });
-    } else {
-      validateDeclaredHost(host, `ui.screen:${scr.id}`);
-      if (!permHosts.has(host)) {
+      return;
+    }
+    if (view.tool) {
+      const t = toolMap.get(view.tool);
+      if (!t) {
         errors.push({
-          code: "host_not_in_permissions",
-          detail: `host '${host}' de ui.screen '${scr.id}' debe estar en permissions.hosts`,
+          code: "ui_tool_unknown",
+          detail: `${sourceLabel} referencia herramienta inexistente '${view.tool}'`,
+        });
+      } else if (!Array.isArray(t.axes?.actor) || !t.axes.actor.includes("person")) {
+        errors.push({
+          code: "ui_declared_tool_actor_forbidden",
+          detail: `${sourceLabel} solo puede invocar herramientas con actor 'person' ('${view.tool}')`,
         });
       }
+    }
+    for (const act of view.actions ?? []) {
+      if (act?.tool) {
+        const t = toolMap.get(act.tool);
+        if (!t) {
+          errors.push({
+            code: "ui_tool_unknown",
+            detail: `${sourceLabel} acción '${act.id}' referencia herramienta inexistente '${act.tool}'`,
+          });
+        } else if (!Array.isArray(t.axes?.actor) || !t.axes.actor.includes("person")) {
+          errors.push({
+            code: "ui_declared_tool_actor_forbidden",
+            detail: `${sourceLabel} acción '${act.id}' solo puede invocar herramientas con actor 'person' ('${act.tool}')`,
+          });
+        }
+      }
+    }
+  };
+  const UI_RESOURCE_RE = /^ui:\/\/[a-z0-9][a-z0-9._/-]{0,127}$/;
+
+  const screens = manifest.ui?.screens ?? [];
+  const railEntries = manifest.ui?.rail ?? [];
+  const viewers = manifest.ui?.viewers ?? [];
+  const chatEntries = manifest.ui?.chat ?? [];
+  const menus = manifest.ui?.menus ?? [];
+
+  const screenMap = new Map();
+  for (const scr of screens) {
+    if (scr?.id) {
+      if (screenMap.has(scr.id)) {
+        errors.push({
+          code: "ui_screen_id_duplicate",
+          detail: `ui.screens.id duplicado: '${scr.id}'`,
+        });
+      }
+      screenMap.set(scr.id, scr);
+    }
+    const mode = effectiveRender(scr);
+    if (mode === "iframe") {
+      if (tier === "organization") {
+        errors.push({
+          code: "organization_iframe_forbidden",
+          detail:
+            "tier=organization no puede declarar pantallas iframe de nivel 1 (solo componentes declarados)",
+        });
+      }
+      const host = extractHttpsHost(scr.entry);
+      if (!host) {
+        errors.push({
+          code: "ui_screen_url_invalid",
+          detail: `screen '${scr.id}' exige entry HTTPS válido`,
+        });
+      } else {
+        validateDeclaredHost(host, `ui.screen:${scr.id}`);
+        if (!permHosts.has(host)) {
+          errors.push({
+            code: "host_not_in_permissions",
+            detail: `host '${host}' de ui.screen '${scr.id}' debe estar en permissions.hosts`,
+          });
+        }
+      }
+      if (!scr.auth_mode) {
+        errors.push({
+          code: "ui_screen_auth_mode_required",
+          detail: `screen '${scr.id}' con render=iframe exige auth_mode`,
+        });
+      }
+    } else {
+      if (scr.entry || scr.auth_mode) {
+        errors.push({
+          code: "ui_declared_entry_forbidden",
+          detail: `screen '${scr.id}' con render=declared no puede declarar entry ni auth_mode`,
+        });
+      }
+      validateDeclaredView(scr.view, `ui.screen '${scr.id}'`);
     }
     for (const toolName of scr.tools ?? []) {
       if (!toolMap.has(toolName)) {
@@ -476,7 +555,176 @@ export function validateExtensionManifest(manifest) {
       }
     }
   }
-  for (const comp of manifest.ui?.chat ?? []) {
+
+  const railIds = new Set();
+  for (const rail of railEntries) {
+    if (railIds.has(rail.id)) {
+      errors.push({
+        code: "ui_rail_id_duplicate",
+        detail: `ui.rail.id duplicado: '${rail.id}'`,
+      });
+    }
+    railIds.add(rail.id);
+    const targetScreen = screenMap.get(rail.screen);
+    if (tier === "organization" && (!targetScreen || effectiveRender(targetScreen) !== "declared")) {
+      errors.push({
+        code: "organization_iframe_forbidden",
+        detail:
+          "tier=organization no puede declarar entradas de riel sin pantalla declarada",
+      });
+    } else if (!targetScreen) {
+      errors.push({
+        code: "ui_rail_screen_unknown",
+        detail: `ui.rail '${rail.id}' referencia pantalla inexistente '${rail.screen}'`,
+      });
+    }
+    if (
+      targetScreen &&
+      effectiveRender(targetScreen) === "declared" &&
+      rail.badge?.source === "bridge"
+    ) {
+      errors.push({
+        code: "ui_rail_declared_bridge_badge_forbidden",
+        detail: `ui.rail '${rail.id}' hacia pantalla declarada no puede usar badge.source=bridge`,
+      });
+    }
+  }
+
+  const viewerIds = new Set();
+  for (const viewer of viewers) {
+    if (viewer?.id) {
+      if (viewerIds.has(viewer.id)) {
+        errors.push({
+          code: "ui_viewer_id_duplicate",
+          detail: `ui.viewers.id duplicado: '${viewer.id}'`,
+        });
+      }
+      viewerIds.add(viewer.id);
+    }
+    const hasExt = Array.isArray(viewer.extensions) && viewer.extensions.length > 0;
+    const hasMime = Array.isArray(viewer.mime_types) && viewer.mime_types.length > 0;
+    if (!hasExt && !hasMime) {
+      errors.push({
+        code: "ui_viewer_matcher_required",
+        detail: `ui.viewer '${viewer.id}' exige al menos extensions o mime_types`,
+      });
+    }
+    const mode = effectiveRender(viewer);
+    if (mode === "iframe") {
+      if (tier === "organization") {
+        errors.push({
+          code: "organization_iframe_forbidden",
+          detail: "tier=organization no puede declarar visores iframe (solo componentes declarados)",
+        });
+      }
+      const host = extractHttpsHost(viewer.entry);
+      if (!host) {
+        errors.push({
+          code: "ui_viewer_url_invalid",
+          detail: `ui.viewer '${viewer.id}' exige entry HTTPS válido`,
+        });
+      } else {
+        validateDeclaredHost(host, `ui.viewer:${viewer.id}`);
+        if (!permHosts.has(host)) {
+          errors.push({
+            code: "host_not_in_permissions",
+            detail: `host '${host}' de ui.viewer '${viewer.id}' debe estar en permissions.hosts`,
+          });
+        }
+      }
+      if (!viewer.auth_mode) {
+        errors.push({
+          code: "ui_viewer_auth_mode_required",
+          detail: `ui.viewer '${viewer.id}' con render=iframe exige auth_mode`,
+        });
+      }
+    } else {
+      if (viewer.entry || viewer.auth_mode) {
+        errors.push({
+          code: "ui_declared_entry_forbidden",
+          detail: `ui.viewer '${viewer.id}' con render=declared no puede declarar entry ni auth_mode`,
+        });
+      }
+      validateDeclaredView(viewer.view, `ui.viewer '${viewer.id}'`);
+    }
+    for (const toolName of viewer.tools ?? []) {
+      if (!toolMap.has(toolName)) {
+        errors.push({
+          code: "ui_tool_unknown",
+          detail: `ui.viewer '${viewer.id}' referencia herramienta inexistente '${toolName}'`,
+        });
+      }
+    }
+  }
+
+  const chatIds = new Set();
+  for (const comp of chatEntries) {
+    if (comp?.id) {
+      if (chatIds.has(comp.id)) {
+        errors.push({
+          code: "ui_chat_id_duplicate",
+          detail: `ui.chat.id duplicado: '${comp.id}'`,
+        });
+      }
+      chatIds.add(comp.id);
+    }
+    const mode = effectiveRender(comp);
+    if (mode === "iframe") {
+      if (tier === "organization") {
+        errors.push({
+          code: "organization_iframe_forbidden",
+          detail: "tier=organization no puede declarar tarjetas iframe en chat (solo componentes declarados)",
+        });
+      }
+      if (comp.entry && comp.resource) {
+        errors.push({
+          code: "ui_chat_ambiguous_target",
+          detail: `ui.chat '${comp.id}' con render=iframe no puede declarar entry y resource simultáneamente`,
+        });
+      } else if (comp.entry) {
+        const host = extractHttpsHost(comp.entry);
+        if (!host) {
+          errors.push({
+            code: "ui_chat_url_invalid",
+            detail: `ui.chat '${comp.id}' exige entry HTTPS válido`,
+          });
+        } else {
+          validateDeclaredHost(host, `ui.chat:${comp.id}`);
+          if (!permHosts.has(host)) {
+            errors.push({
+              code: "host_not_in_permissions",
+              detail: `host '${host}' de ui.chat '${comp.id}' debe estar en permissions.hosts`,
+            });
+          }
+        }
+        if (comp.auth_mode !== "bridge" && comp.auth_mode !== "valet") {
+          errors.push({
+            code: "ui_chat_auth_mode_required",
+            detail: `ui.chat '${comp.id}' con entry HTTPS exige auth_mode bridge o valet`,
+          });
+        }
+      } else if (comp.resource) {
+        if (typeof comp.resource !== "string" || !UI_RESOURCE_RE.test(comp.resource)) {
+          errors.push({
+            code: "ui_chat_resource_invalid",
+            detail: `ui.chat '${comp.id}' exige resource ui:// válido`,
+          });
+        }
+      } else {
+        errors.push({
+          code: "ui_chat_source_required",
+          detail: `ui.chat '${comp.id}' con render=iframe exige resource ui:// o entry HTTPS`,
+        });
+      }
+    } else {
+      if (comp.entry || comp.resource || comp.auth_mode) {
+        errors.push({
+          code: "ui_declared_entry_forbidden",
+          detail: `ui.chat '${comp.id}' con render=declared no puede declarar entry, resource ni auth_mode`,
+        });
+      }
+      validateDeclaredView(comp.view, `ui.chat '${comp.id}'`);
+    }
     for (const toolName of comp.for_tools ?? []) {
       if (!toolMap.has(toolName)) {
         errors.push({
@@ -484,6 +732,31 @@ export function validateExtensionManifest(manifest) {
           detail: `ui.chat '${comp.id}' referencia herramienta inexistente '${toolName}'`,
         });
       }
+    }
+  }
+
+  const menuIds = new Set();
+  for (const menu of menus) {
+    if (menu?.id) {
+      if (menuIds.has(menu.id)) {
+        errors.push({
+          code: "ui_menu_id_duplicate",
+          detail: `ui.menus.id duplicado: '${menu.id}'`,
+        });
+      }
+      menuIds.add(menu.id);
+    }
+    const tool = toolMap.get(menu.tool);
+    if (!tool) {
+      errors.push({
+        code: "ui_tool_unknown",
+        detail: `ui.menu '${menu.id}' referencia herramienta inexistente '${menu.tool}'`,
+      });
+    } else if (!Array.isArray(tool.axes?.actor) || !tool.axes.actor.includes("person")) {
+      errors.push({
+        code: "ui_menu_actor_forbidden",
+        detail: `ui.menu '${menu.id}' solo puede exponer herramientas con actor 'person' ('${menu.tool}')`,
+      });
     }
   }
 

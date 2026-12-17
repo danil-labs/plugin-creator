@@ -315,6 +315,279 @@
         "agent_connector": { "tools": [] }
       },
       "expected_code": "purpose_prefix_mismatch"
+    },
+    {
+      "name": "ui_rail_unknown_screen",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "ui": {
+          "screens": [
+            {
+              "id": "catalogo",
+              "title": { "es": "Inventario", "en": "Inventory" },
+              "entry": "https://messaging.danil.ai/?module=inventory&hide_agent_list=1",
+              "auth_mode": "bridge",
+              "tools": ["inventory_list"]
+            }
+          ],
+          "rail": [
+            {
+              "id": "inventory",
+              "label": { "es": "Inventario", "en": "Inventory" },
+              "icon": "package",
+              "screen": "pantalla_inexistente"
+            }
+          ],
+          "chat": []
+        }
+      },
+      "expected_code": "ui_rail_screen_unknown"
+    },
+    {
+      "name": "ui_rail_duplicate_id",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "ui": {
+          "screens": [
+            {
+              "id": "catalogo",
+              "title": { "es": "Inventario", "en": "Inventory" },
+              "entry": "https://messaging.danil.ai/?module=inventory&hide_agent_list=1",
+              "auth_mode": "bridge",
+              "tools": ["inventory_list"]
+            }
+          ],
+          "rail": [
+            {
+              "id": "inventory",
+              "label": { "es": "Inventario", "en": "Inventory" },
+              "icon": "package",
+              "screen": "catalogo"
+            },
+            {
+              "id": "inventory",
+              "label": { "es": "Duplicado", "en": "Duplicate" },
+              "icon": "package",
+              "screen": "catalogo"
+            }
+          ],
+          "chat": []
+        }
+      },
+      "expected_code": "ui_rail_id_duplicate"
+    },
+    {
+      "name": "org_plugin_declaring_rail",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "ui": {
+          "screens": [],
+          "rail": [
+            {
+              "id": "erp",
+              "label": { "es": "ERP", "en": "ERP" },
+              "icon": "database",
+              "screen": "panel"
+            }
+          ],
+          "chat": []
+        }
+      },
+      "expected_code": "organization_iframe_forbidden"
+    },
+    {
+      "name": "org_plugin_declaring_iframe_viewer",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "ui": {
+          "screens": [],
+          "viewers": [
+            {
+              "id": "csv-frame",
+              "title": { "es": "CSV" },
+              "icon": "table",
+              "extensions": [".csv"],
+              "render": "iframe",
+              "entry": "https://erp.cliente.example/viewer",
+              "auth_mode": "bridge"
+            }
+          ],
+          "chat": []
+        }
+      },
+      "expected_code": "organization_iframe_forbidden"
+    },
+    {
+      "name": "ui_viewer_missing_matcher",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "ui": {
+          "screens": [],
+          "viewers": [
+            {
+              "id": "empty-matcher",
+              "title": { "es": "Sin tipo" },
+              "icon": "file",
+              "render": "declared",
+              "view": { "component": "table" }
+            }
+          ],
+          "chat": []
+        }
+      },
+      "expected_code": "ui_viewer_matcher_required"
+    },
+    {
+      "name": "ui_menu_without_person_actor",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "order_status",
+            "server": "erp",
+            "class": "read",
+            "idempotent": true,
+            "http_template": {
+              "method": "GET",
+              "base_url": "https://erp.cliente.example",
+              "path_template": "/orders/{order_id}"
+            },
+            "axes": {
+              "actor": ["task_agent"],
+              "effect": "read",
+              "purpose": "mx.cliente.erp:order_status"
+            },
+            "description": "Consulta pedido.",
+            "input_schema": { "type": "object" }
+          }
+        ],
+        "agent_connector": { "tools": [] },
+        "ui": {
+          "screens": [],
+          "chat": [],
+          "menus": [
+            {
+              "id": "order-menu",
+              "tool": "order_status",
+              "place": "command_palette"
+            }
+          ]
+        }
+      },
+      "expected_code": "ui_menu_actor_forbidden"
+    },
+    {
+      "name": "ui_menu_missing_actor_axes_fail_closed",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "order_status",
+            "server": "erp",
+            "class": "read",
+            "idempotent": true,
+            "http_template": {
+              "method": "GET",
+              "base_url": "https://erp.cliente.example",
+              "path_template": "/orders/{order_id}"
+            },
+            "axes": {
+              "effect": "read",
+              "purpose": "mx.cliente.erp:order_status"
+            },
+            "description": "Consulta pedido sin declarar actor.",
+            "input_schema": { "type": "object" }
+          }
+        ],
+        "agent_connector": { "tools": [] },
+        "ui": {
+          "screens": [],
+          "chat": [],
+          "menus": [
+            {
+              "id": "order-menu-no-actor",
+              "tool": "order_status",
+              "place": "command_palette"
+            }
+          ]
+        }
+      },
+      "expected_code": "ui_menu_actor_forbidden"
+    },
+    {
+      "name": "org_plugin_declaring_iframe_chat",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "ui": {
+          "screens": [],
+          "chat": [
+            {
+              "id": "order-card",
+              "render": "iframe",
+              "for_tools": ["order_status"],
+              "entry": "https://erp.cliente.example/card",
+              "auth_mode": "bridge"
+            }
+          ]
+        }
+      },
+      "expected_code": "organization_iframe_forbidden"
+    },
+    {
+      "name": "ui_declared_with_entry_rejected",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "ui": {
+          "screens": [
+            {
+              "id": "bad-declared",
+              "title": { "es": "Malo" },
+              "render": "declared",
+              "entry": "https://messaging.danil.ai/inventory",
+              "view": { "component": "table" }
+            }
+          ],
+          "chat": []
+        }
+      },
+      "expected_code": "ui_declared_entry_forbidden"
+    },
+    {
+      "name": "ui_declared_without_view_rejected",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "ui": {
+          "screens": [
+            {
+              "id": "no-view",
+              "title": { "es": "Sin vista" },
+              "render": "declared"
+            }
+          ],
+          "chat": []
+        }
+      },
+      "expected_code": "ui_declared_view_required"
+    },
+    {
+      "name": "ui_chat_ambiguous_entry_and_resource",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "ui": {
+          "screens": [],
+          "chat": [
+            {
+              "id": "ambiguous-card",
+              "render": "iframe",
+              "for_tools": ["inventory_items_search"],
+              "entry": "https://messaging.danil.ai/card",
+              "auth_mode": "bridge",
+              "resource": "ui://inventory/card"
+            }
+          ]
+        }
+      },
+      "expected_code": "ui_chat_ambiguous_target"
     }
   ]
 }

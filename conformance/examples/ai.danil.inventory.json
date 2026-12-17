@@ -111,13 +111,76 @@
       {
         "id": "catalogo",
         "title": { "es": "Inventario", "en": "Inventory" },
-        "entry": "https://messaging.danil.ai/inventory",
+        "render": "iframe",
+        "entry": "https://messaging.danil.ai/?module=inventory&hide_agent_list=1",
         "auth_mode": "bridge",
         "rail_slot": "inventory",
         "tools": ["inventory_list", "inventory_items_search", "inventory_item_update"]
       }
     ],
-    "chat": []
+    "rail": [
+      {
+        "id": "inventory",
+        "label": { "es": "Inventario", "en": "Inventory" },
+        "icon": "package",
+        "screen": "catalogo"
+      }
+    ],
+    "viewers": [
+      {
+        "id": "catalog-sheet",
+        "title": { "es": "Hoja de catálogo", "en": "Catalog sheet" },
+        "icon": "table",
+        "extensions": [".csv", ".xlsx"],
+        "mime_types": [
+          "text/csv",
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        ],
+        "render": "declared",
+        "read_only": true,
+        "view": {
+          "component": "table",
+          "empty_message": { "es": "Sin filas en la hoja.", "en": "No rows in sheet." }
+        }
+      }
+    ],
+    "chat": [
+      {
+        "id": "product-card",
+        "render": "declared",
+        "for_tools": ["inventory_items_search"],
+        "view": {
+          "component": "card",
+          "data_path": "items",
+          "title_field": "name",
+          "subtitle_field": "sku",
+          "image_field": "image_read_urls.0",
+          "badge_field": "price",
+          "fields": [
+            { "key": "type", "label": { "es": "Categoría", "en": "Category" }, "kind": "text" },
+            { "key": "stock", "label": { "es": "Existencia", "en": "Stock" }, "kind": "badge" },
+            { "key": "description", "label": { "es": "Descripción", "en": "Description" }, "kind": "text" }
+          ],
+          "empty_message": { "es": "No se encontraron productos.", "en": "No products found." }
+        }
+      }
+    ],
+    "menus": [
+      {
+        "id": "search-catalog",
+        "tool": "inventory_items_search",
+        "label": { "es": "Buscar en inventario", "en": "Search inventory" },
+        "icon": "package",
+        "place": "command_palette"
+      },
+      {
+        "id": "list-inventories",
+        "tool": "inventory_list",
+        "label": { "es": "Listar inventarios", "en": "List inventories" },
+        "icon": "package",
+        "place": "command_palette"
+      }
+    ]
   },
   "permissions": {
     "hosts": ["edge.danil.ai", "messaging.danil.ai"],
