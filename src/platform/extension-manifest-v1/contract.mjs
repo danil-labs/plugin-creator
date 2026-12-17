@@ -152,6 +152,17 @@ export function validateExtensionManifest(manifest) {
     });
   }
 
+  if (
+    Array.isArray(manifest.default_installed_editions) &&
+    manifest.default_installed_editions.length > 0 &&
+    tier !== "first_party"
+  ) {
+    errors.push({
+      code: "default_installed_editions_only_first_party",
+      detail: "default_installed_editions está reservado a publisher.tier=first_party",
+    });
+  }
+
   // Billing: prohibida unidad conversación (decisión comercial firme)
   const meterIds = new Set();
   for (const m of manifest.billing?.meters ?? []) {

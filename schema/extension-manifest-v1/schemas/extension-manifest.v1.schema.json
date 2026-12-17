@@ -66,6 +66,18 @@
     "default_installed": {
       "type": "boolean"
     },
+    "default_installed_editions": {
+      "type": "array",
+      "description": "Ediciones comerciales donde el plugin viene instalado por omisión (p. ej. [\"business\"]), removible por la organización; reservado a first_party.",
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 32,
+        "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+      }
+    },
     "plan_minimum": {
       "type": "string",
       "enum": ["free", "pro", "team", "enterprise"]

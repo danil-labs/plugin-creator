@@ -667,6 +667,14 @@
         ]
       },
       "expected_code": "server_artifact_unknown"
+    },
+    {
+      "name": "non_first_party_default_installed_editions_rejected",
+      "base_example": "com.google.calendar.json",
+      "patch": {
+        "default_installed_editions": ["business"]
+      },
+      "expected_code": "default_installed_editions_only_first_party"
     }
   ]
 }
