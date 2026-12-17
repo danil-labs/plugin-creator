@@ -1,7 +1,7 @@
 {
   "source_repo": "danil-labs/danil-contracts",
   "source_ref": "dev",
-  "source_commit": "1bd486021e543e965804e48bb7d24050b9afd81d",
+  "source_commit": "b5aae428f6f8182cdcf5e1bc00e434ef8f31f2e0",
   "files": {
     "schema/base-danil-v1/schemas/base-danil.v1.schema.json": {
       "upstream": "platform/base-danil-v1/schemas/base-danil.v1.schema.json",
@@ -9,7 +9,7 @@
     },
     "schema/extension-manifest-v1/schemas/extension-manifest.v1.schema.json": {
       "upstream": "platform/extension-manifest-v1/schemas/extension-manifest.v1.schema.json",
-      "sha256": "88ceee798ee5ca1492db95541c0dccb358386b51c376c4978044cab5d491d837"
+      "sha256": "680d0dbc82bb2e50675604c8f29f06e11ead3e276528f6c51f914c1531d5b04e"
     },
     "src/platform/base-danil-v1/contract.mjs": {
       "upstream": "platform/base-danil-v1/contract.mjs",
@@ -17,7 +17,7 @@
     },
     "src/platform/extension-manifest-v1/contract.mjs": {
       "upstream": "platform/extension-manifest-v1/contract.mjs",
-      "sha256": "5f07da21b19a686748d902d71f13789a25ad86b89e562c6c898aa635a9b18372"
+      "sha256": "b8f891190f758eefcd524de60d4db20a43c3f9c9888f33edc911b376d8f1a042"
     },
     "src/platform/extension-manifest-v1/lib/schema-subset.mjs": {
       "upstream": "platform/extension-manifest-v1/lib/schema-subset.mjs",
@@ -29,11 +29,11 @@
     },
     "conformance/vectors/manifests-v1.json": {
       "upstream": "platform/extension-manifest-v1/vectors/manifests-v1.json",
-      "sha256": "5b1948f2f03e806f2bf5c534e39cdb0bfe3de3051b3d8ccbb3534545f132551b"
+      "sha256": "804a97007cbf0040d459d7647e3013f447d2f1becc037f2eb53102500a3c9701"
     },
     "conformance/examples/ai.danil.inventory.json": {
       "upstream": "platform/extension-manifest-v1/examples/ai.danil.inventory.json",
-      "sha256": "a3f99f9eb655730015620fcb769e29375794d7f24b120c882f685a30e91bba7f"
+      "sha256": "00758407418725dbd1acb07834ed9f81a0e5ff8ae736d5023a51c1c9579e125b"
     },
     "conformance/examples/com.google.calendar.json": {
       "upstream": "platform/extension-manifest-v1/examples/com.google.calendar.json",

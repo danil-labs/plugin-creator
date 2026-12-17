@@ -55,6 +55,11 @@
       "type": "string",
       "enum": ["horizontal", "vertical"]
     },
+    "install_scope": {
+      "type": "string",
+      "description": "Alcance de instalación: organización (predeterminado) o personal (plugins locales de usuario como LibreOffice).",
+      "enum": ["organization", "personal"]
+    },
     "removable": {
       "type": "boolean"
     },
@@ -181,19 +186,21 @@
     },
     "ui": {
       "type": "object",
-      "description": "Cara UI: pantallas nivel 1 (iframe con puente, solo revisados) y componentes nivel 2 declarados.",
+      "description": "Cara UI: cinco lugares cerrados (rail, screens, viewers, chat, menus) en dos niveles: declarado (predeterminado y único para tier=organization) o iframe aislado (solo first_party y verified).",
       "required": ["screens", "chat"],
       "properties": {
         "screens": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["id", "title", "entry", "auth_mode"],
+            "required": ["id", "title"],
             "properties": {
               "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
               "title": { "$ref": "#/$defs/localizedText" },
+              "render": { "type": "string", "enum": ["declared", "iframe"] },
               "entry": { "type": "string", "pattern": "^https://" },
               "auth_mode": { "type": "string", "enum": ["bridge", "valet"] },
+              "view": { "$ref": "#/$defs/declaredView" },
               "rail_slot": { "type": "string", "minLength": 1, "maxLength": 32 },
               "tools": {
                 "type": "array",
@@ -208,10 +215,13 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["id", "resource", "for_tools"],
+            "required": ["id", "for_tools"],
             "properties": {
               "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+              "render": { "type": "string", "enum": ["declared", "iframe"] },
               "resource": { "type": "string", "pattern": "^ui://" },
+              "entry": { "type": "string", "pattern": "^https://" },
+              "view": { "$ref": "#/$defs/declaredView" },
               "for_tools": {
                 "type": "array",
                 "items": { "type": "string", "minLength": 1, "maxLength": 64 },
@@ -222,6 +232,24 @@
             },
             "additionalProperties": false
           }
+        },
+        "rail": {
+          "type": "array",
+          "description": "Entradas del riel izquierdo declaradas por el plugin (aditivo en v1).",
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/railEntry" }
+        },
+        "viewers": {
+          "type": "array",
+          "description": "Visores o editores por tipo de archivo en el panel derecho (aditivo en v1).",
+          "maxItems": 16,
+          "items": { "$ref": "#/$defs/viewerEntry" }
+        },
+        "menus": {
+          "type": "array",
+          "description": "Colocación explícita en menús para acciones derivadas de tools[] con actor person (aditivo en v1).",
+          "maxItems": 20,
+          "items": { "$ref": "#/$defs/menuEntry" }
         }
       },
       "additionalProperties": false
@@ -438,6 +466,133 @@
         "input_schema": { "type": "object" },
         "output_schema": { "type": "object" },
         "meter": { "type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,63}$" }
+      },
+      "additionalProperties": false
+    },
+    "railBadge": {
+      "type": "object",
+      "required": ["source"],
+      "properties": {
+        "source": { "type": "string", "enum": ["bridge", "messaging_unread"] }
+      },
+      "additionalProperties": false
+    },
+    "railEntry": {
+      "type": "object",
+      "required": ["id", "label", "icon", "screen"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+        "label": { "$ref": "#/$defs/localizedText" },
+        "icon": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
+        "screen": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+        "badge": { "$ref": "#/$defs/railBadge" }
+      },
+      "additionalProperties": false
+    },
+    "declaredField": {
+      "type": "object",
+      "required": ["key", "label"],
+      "properties": {
+        "key": { "type": "string", "minLength": 1, "maxLength": 96 },
+        "label": { "$ref": "#/$defs/localizedText" },
+        "kind": { "type": "string", "enum": ["text", "number", "currency", "badge", "image", "date", "boolean", "select", "textarea"] },
+        "required": { "type": "boolean" },
+        "placeholder": { "$ref": "#/$defs/localizedText" },
+        "options": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "type": "string", "minLength": 1, "maxLength": 120 }
+        }
+      },
+      "additionalProperties": false
+    },
+    "declaredAction": {
+      "type": "object",
+      "required": ["id", "label", "tool"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+        "label": { "$ref": "#/$defs/localizedText" },
+        "tool": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+        "icon": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" }
+      },
+      "additionalProperties": false
+    },
+    "declaredView": {
+      "type": "object",
+      "description": "Vista declarativa nivel 2: el plugin solo aporta datos y esquema; la app renderiza con sus propios componentes y tema.",
+      "required": ["component"],
+      "properties": {
+        "component": { "type": "string", "enum": ["table", "form", "card", "list"] },
+        "tool": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+        "data_path": { "type": "string", "minLength": 1, "maxLength": 96 },
+        "title_field": { "type": "string", "minLength": 1, "maxLength": 96 },
+        "subtitle_field": { "type": "string", "minLength": 1, "maxLength": 96 },
+        "image_field": { "type": "string", "minLength": 1, "maxLength": 96 },
+        "badge_field": { "type": "string", "minLength": 1, "maxLength": 96 },
+        "empty_message": { "$ref": "#/$defs/localizedText" },
+        "columns": {
+          "type": "array",
+          "maxItems": 32,
+          "items": { "$ref": "#/$defs/declaredField" }
+        },
+        "fields": {
+          "type": "array",
+          "maxItems": 32,
+          "items": { "$ref": "#/$defs/declaredField" }
+        },
+        "actions": {
+          "type": "array",
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/declaredAction" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "viewerEntry": {
+      "type": "object",
+      "description": "Visor o editor por tipo de archivo en el panel derecho.",
+      "required": ["id", "title", "icon"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+        "title": { "$ref": "#/$defs/localizedText" },
+        "icon": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
+        "extensions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^\\.[a-z0-9]{1,16}$" }
+        },
+        "mime_types": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z0-9.+-]+/[a-z0-9.+_-]+$" }
+        },
+        "render": { "type": "string", "enum": ["declared", "iframe"] },
+        "entry": { "type": "string", "pattern": "^https://" },
+        "auth_mode": { "type": "string", "enum": ["bridge", "valet"] },
+        "view": { "$ref": "#/$defs/declaredView" },
+        "read_only": { "type": "boolean" },
+        "tools": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "menuEntry": {
+      "type": "object",
+      "description": "Acción de menú derivada de una herramienta declarada con actor person.",
+      "required": ["id", "tool", "place"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+        "tool": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+        "label": { "$ref": "#/$defs/localizedText" },
+        "icon": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
+        "place": { "type": "string", "enum": ["command_palette", "file_context", "chat_action"] }
       },
       "additionalProperties": false
     }
