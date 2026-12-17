@@ -55,6 +55,11 @@
       "type": "string",
       "enum": ["horizontal", "vertical"]
     },
+    "install_scope": {
+      "type": "string",
+      "description": "Alcance de instalación: organización (predeterminado) o personal (plugins locales de usuario como LibreOffice).",
+      "enum": ["organization", "personal"]
+    },
     "removable": {
       "type": "boolean"
     },

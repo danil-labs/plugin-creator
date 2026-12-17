@@ -6,6 +6,8 @@ import { validateToolAxes } from "../base-danil-v1/contract.mjs";
 export const CORE_EXTENSION_ID = "ai.danil.core";
 export const MESSAGING_EXTENSION_ID = "ai.danil.messaging";
 export const INVENTORY_EXTENSION_ID = "ai.danil.inventory";
+export const CLOUDFLARE_EXTENSION_ID = "ai.danil.cloudflare";
+export const LIBREOFFICE_EXTENSION_ID = "ai.danil.libreoffice";
 
 export const RUNTIMES = Object.freeze([
   "http_template",
@@ -133,6 +135,13 @@ export function validateExtensionManifest(manifest) {
     errors.push({
       code: "non_removable_only_core",
       detail: "solo ai.danil.core puede declarar removable=false",
+    });
+  }
+
+  if (isCore && manifest.install_scope === "personal") {
+    errors.push({
+      code: "core_personal_scope_forbidden",
+      detail: "ai.danil.core no puede declarar install_scope=personal",
     });
   }
 
@@ -312,6 +321,34 @@ export function validateExtensionManifest(manifest) {
         code: "remote_mcp_url_required",
         detail: `server '${srv.id}' con runtime=remote_mcp exige remote_url`,
       });
+    }
+
+    if (srv.runtime === "local_stdio") {
+      if (!srv.artifact) {
+        errors.push({
+          code: "local_stdio_artifact_required",
+          detail: `server '${srv.id}' con runtime=local_stdio exige artifact declarado en artifacts[]`,
+        });
+      }
+      if (!Array.isArray(srv.command) || srv.command.length === 0) {
+        errors.push({
+          code: "local_stdio_command_required",
+          detail: `server '${srv.id}' con runtime=local_stdio exige command no vacío`,
+        });
+      } else {
+        for (const arg of srv.command) {
+          if (typeof arg !== "string") continue;
+          for (const match of arg.matchAll(/\{artifact:([^}]+)\}/g)) {
+            const refId = match[1];
+            if (!artifactIds.has(refId)) {
+              errors.push({
+                code: "server_artifact_unknown",
+                detail: `server '${srv.id}' referencia '{artifact:${refId}}' no declarado en artifacts[]`,
+              });
+            }
+          }
+        }
+      }
     }
 
     for (const urlField of ["base_url", "remote_url"]) {

@@ -1,6 +1,7 @@
 {
   "source_repo": "danil-labs/danil-contracts",
   "source_ref": "dev",
+  "source_commit": "b5aae428f6f8182cdcf5e1bc00e434ef8f31f2e0",
   "files": {
     "schema/base-danil-v1/schemas/base-danil.v1.schema.json": {
       "upstream": "platform/base-danil-v1/schemas/base-danil.v1.schema.json",
@@ -8,7 +9,7 @@
     },
     "schema/extension-manifest-v1/schemas/extension-manifest.v1.schema.json": {
       "upstream": "platform/extension-manifest-v1/schemas/extension-manifest.v1.schema.json",
-      "sha256": "4983c8246e01a37c4b3aa2d20c3fc1410331c94ab72a4927995081f28b933536"
+      "sha256": "680d0dbc82bb2e50675604c8f29f06e11ead3e276528f6c51f914c1531d5b04e"
     },
     "src/platform/base-danil-v1/contract.mjs": {
       "upstream": "platform/base-danil-v1/contract.mjs",
@@ -16,7 +17,7 @@
     },
     "src/platform/extension-manifest-v1/contract.mjs": {
       "upstream": "platform/extension-manifest-v1/contract.mjs",
-      "sha256": "3956fd094ff3336112887352783ade52ae3970042827a0785e27b10af3843297"
+      "sha256": "b8f891190f758eefcd524de60d4db20a43c3f9c9888f33edc911b376d8f1a042"
     },
     "src/platform/extension-manifest-v1/lib/schema-subset.mjs": {
       "upstream": "platform/extension-manifest-v1/lib/schema-subset.mjs",
@@ -28,7 +29,7 @@
     },
     "conformance/vectors/manifests-v1.json": {
       "upstream": "platform/extension-manifest-v1/vectors/manifests-v1.json",
-      "sha256": "92a54bc256e822e087e4178489b686a096175d197c1d71ac2bbb2a504207f1f2"
+      "sha256": "804a97007cbf0040d459d7647e3013f447d2f1becc037f2eb53102500a3c9701"
     },
     "conformance/examples/ai.danil.inventory.json": {
       "upstream": "platform/extension-manifest-v1/examples/ai.danil.inventory.json",
@@ -42,6 +43,5 @@
       "upstream": "platform/extension-manifest-v1/examples/mx.cliente.erp.json",
       "sha256": "76ee89ce80cedf9f062fd981ca92a0bb6b67b7cfabac5233ae0b9261be39df08"
     }
-  },
-  "source_commit": "e54c11430b1874235664214d3fdca4c561c253e6"
+  }
 }

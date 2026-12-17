@@ -588,6 +588,85 @@
         }
       },
       "expected_code": "ui_chat_ambiguous_target"
+    },
+    {
+      "name": "core_personal_install_scope_forbidden",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "id": "ai.danil.core",
+        "install_scope": "personal"
+      },
+      "expected_code": "core_personal_scope_forbidden"
+    },
+    {
+      "name": "local_stdio_missing_artifact_rejected",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "servers": [
+          {
+            "id": "office",
+            "runtime": "local_stdio",
+            "auth": "danil",
+            "command": ["{artifact}/bin/office-mcp"]
+          }
+        ]
+      },
+      "expected_code": "local_stdio_artifact_required"
+    },
+    {
+      "name": "local_stdio_missing_command_rejected",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "artifacts": [
+          {
+            "id": "office_bin",
+            "version": "1.0.0",
+            "targets": {
+              "x86_64-unknown-linux-gnu": {
+                "url": "https://edge.danil.ai/bin/office.tar.gz",
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              }
+            }
+          }
+        ],
+        "servers": [
+          {
+            "id": "office",
+            "runtime": "local_stdio",
+            "auth": "danil",
+            "artifact": "office_bin"
+          }
+        ]
+      },
+      "expected_code": "local_stdio_command_required"
+    },
+    {
+      "name": "local_stdio_command_unknown_artifact_ref_rejected",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "artifacts": [
+          {
+            "id": "office_bin",
+            "version": "1.0.0",
+            "targets": {
+              "x86_64-unknown-linux-gnu": {
+                "url": "https://edge.danil.ai/bin/office.tar.gz",
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              }
+            }
+          }
+        ],
+        "servers": [
+          {
+            "id": "office",
+            "runtime": "local_stdio",
+            "auth": "danil",
+            "artifact": "office_bin",
+            "command": ["{artifact}/bin/office-mcp", "--root", "{artifact:missing_dep}"]
+          }
+        ]
+      },
+      "expected_code": "server_artifact_unknown"
     }
   ]
 }
