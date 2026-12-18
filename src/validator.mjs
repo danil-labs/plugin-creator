@@ -257,7 +257,20 @@ export function runConformanceSuite() {
     );
   }
 
-  // 2. Manifest negative vectors (exact mirror of danil-contracts CI)
+  // 2. Manifest positive vectors (exact mirror of danil-contracts CI)
+  for (const vec of manifestVectors.valid ?? []) {
+    const base = JSON.parse(readFileSync(join(examplesDir, vec.base_example), "utf8"));
+    const candidate = { ...base, ...vec.patch };
+    const res = validateManifestObject(candidate, { strict: true });
+    record(
+      "manifest_valid",
+      vec.name,
+      res.ok,
+      res.ok ? "" : res.errors.map((e) => `${e.code}@${e.path}: ${e.detail}`).join("; "),
+    );
+  }
+
+  // 3. Manifest negative vectors (exact mirror of danil-contracts CI)
   for (const vec of manifestVectors.invalid) {
     const base = JSON.parse(readFileSync(join(examplesDir, vec.base_example), "utf8"));
     const candidate = { ...base, ...vec.patch };

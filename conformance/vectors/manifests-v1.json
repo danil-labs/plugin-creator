@@ -1,6 +1,86 @@
 {
   "version": 1,
-  "description": "Vectores de conformidad negativos y de borde para extension-manifest-v1.",
+  "description": "Vectores de conformidad válidos, negativos y de borde para extension-manifest-v1.",
+  "valid": [
+    {
+      "name": "stripe_worker_multi_auth_and_context_bindings",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {}
+    },
+    {
+      "name": "stripe_worker_single_auth_string_compatible",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "servers": [
+          {
+            "id": "pay",
+            "runtime": "worker",
+            "worker_name": "danil-connector-stripe",
+            "auth": "stripe_app"
+          }
+        ]
+      }
+    },
+    {
+      "name": "service_tool_context_bindings_allowed",
+      "base_example": "ai.danil.messaging.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "messaging_channels_list",
+            "server": "gateway",
+            "class": "read",
+            "idempotent": true,
+            "operation": "GET /channels",
+            "axes": {
+              "actor": ["person", "task_agent"],
+              "effect": "read",
+              "primitive": "channels",
+              "purpose": "ai.danil.messaging:channels_list"
+            },
+            "description": "Lista los canales de mensajería conectados de la organización.",
+            "input_schema": { "type": "object", "properties": {}, "additionalProperties": false }
+          },
+          {
+            "name": "messaging_message_send",
+            "server": "gateway",
+            "class": "write",
+            "idempotent": false,
+            "operation": "POST /conversations/{conversation_id}/messages",
+            "context_bindings": ["contact.id", "conversation.id"],
+            "axes": {
+              "actor": ["person", "task_agent", "channel_agent"],
+              "effect": "external_send",
+              "data": ["contacts_personal"],
+              "primitive": "channels",
+              "purpose": "ai.danil.messaging:message_send"
+            },
+            "description": "Envía una respuesta al contacto activo.",
+            "input_schema": {
+              "type": "object",
+              "required": ["text"],
+              "properties": {
+                "text": { "type": "string" }
+              },
+              "additionalProperties": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "events_object_form_backwards_compatible",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "events": [
+          {
+            "type": "ai.danil.extensions.stripe.payment.succeeded.v1",
+            "description": "Pago confirmado en la cuenta de Stripe de la organización."
+          }
+        ]
+      }
+    }
+  ],
   "invalid": [
     {
       "name": "unsupported_major_version",
@@ -588,6 +668,1007 @@
         }
       },
       "expected_code": "ui_chat_ambiguous_target"
+    },
+    {
+      "name": "core_personal_install_scope_forbidden",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "id": "ai.danil.core",
+        "install_scope": "personal"
+      },
+      "expected_code": "core_personal_scope_forbidden"
+    },
+    {
+      "name": "local_stdio_missing_artifact_rejected",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "servers": [
+          {
+            "id": "office",
+            "runtime": "local_stdio",
+            "auth": "danil",
+            "command": ["{artifact}/bin/office-mcp"]
+          }
+        ]
+      },
+      "expected_code": "local_stdio_artifact_required"
+    },
+    {
+      "name": "local_stdio_missing_command_rejected",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "artifacts": [
+          {
+            "id": "office_bin",
+            "version": "1.0.0",
+            "targets": {
+              "x86_64-unknown-linux-gnu": {
+                "url": "https://edge.danil.ai/bin/office.tar.gz",
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              }
+            }
+          }
+        ],
+        "servers": [
+          {
+            "id": "office",
+            "runtime": "local_stdio",
+            "auth": "danil",
+            "artifact": "office_bin"
+          }
+        ]
+      },
+      "expected_code": "local_stdio_command_required"
+    },
+    {
+      "name": "local_stdio_command_unknown_artifact_ref_rejected",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "artifacts": [
+          {
+            "id": "office_bin",
+            "version": "1.0.0",
+            "targets": {
+              "x86_64-unknown-linux-gnu": {
+                "url": "https://edge.danil.ai/bin/office.tar.gz",
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              }
+            }
+          }
+        ],
+        "servers": [
+          {
+            "id": "office",
+            "runtime": "local_stdio",
+            "auth": "danil",
+            "artifact": "office_bin",
+            "command": ["{artifact}/bin/office-mcp", "--root", "{artifact:missing_dep}"]
+          }
+        ]
+      },
+      "expected_code": "server_artifact_unknown"
+    },
+    {
+      "name": "non_first_party_default_installed_editions_rejected",
+      "base_example": "com.google.calendar.json",
+      "patch": {
+        "default_installed_editions": ["business"]
+      },
+      "expected_code": "default_installed_editions_only_first_party"
+    },
+    {
+      "name": "organization_cli_forbidden",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "erp_cli",
+            "auth": "erp_key",
+            "binaries": [{ "name": "erpctl" }],
+            "broker": {
+              "upstream_base_url": "https://erp.cliente.example/api",
+              "base_url_env": "ERP_API_BASE_URL",
+              "token_env": "ERP_API_TOKEN"
+            }
+          }
+        ]
+      },
+      "expected_code": "organization_cli_forbidden"
+    },
+    {
+      "name": "cli_npm_version_range_rejected",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "inv_cli",
+            "auth": "danil",
+            "binaries": [
+              {
+                "name": "invctl",
+                "npm": { "package": "invctl", "version": "^1.2.3" }
+              }
+            ],
+            "broker": {
+              "upstream_base_url": "https://edge.danil.ai/v1/inventory",
+              "base_url_env": "INV_API_BASE_URL",
+              "token_env": "INV_API_TOKEN"
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_npm_version_invalid"
+    },
+    {
+      "name": "cli_upstream_host_not_declared",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "inv_cli",
+            "auth": "danil",
+            "binaries": [{ "name": "invctl" }],
+            "broker": {
+              "upstream_base_url": "https://undeclared.example.com/v1",
+              "base_url_env": "INV_API_BASE_URL",
+              "token_env": "INV_API_TOKEN"
+            }
+          }
+        ]
+      },
+      "expected_code": "host_not_in_permissions"
+    },
+    {
+      "name": "cli_forbidden_env_var",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "inv_cli",
+            "auth": "danil",
+            "binaries": [{ "name": "invctl" }],
+            "broker": {
+              "upstream_base_url": "https://edge.danil.ai/v1/inventory",
+              "base_url_env": "LD_PRELOAD",
+              "token_env": "DANIL_MCP_KEY"
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_forbidden_env_var"
+    },
+    {
+      "name": "cli_duplicate_id_rejected",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "inv_cli",
+            "auth": "danil",
+            "binaries": [{ "name": "invctl" }],
+            "broker": {
+              "upstream_base_url": "https://edge.danil.ai/v1/inventory",
+              "base_url_env": "INV_API_BASE_URL",
+              "token_env": "INV_API_TOKEN"
+            }
+          },
+          {
+            "id": "inv_cli",
+            "auth": "danil",
+            "binaries": [{ "name": "invctl2" }],
+            "broker": {
+              "upstream_base_url": "https://edge.danil.ai/v1/inventory",
+              "base_url_env": "INV_API_BASE_URL",
+              "token_env": "INV_API_TOKEN"
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_id_duplicate"
+    },
+    {
+      "name": "cli_unknown_auth_rejected",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "inv_cli",
+            "auth": "missing_auth",
+            "binaries": [{ "name": "invctl" }],
+            "broker": {
+              "upstream_base_url": "https://edge.danil.ai/v1/inventory",
+              "base_url_env": "INV_API_BASE_URL",
+              "token_env": "INV_API_TOKEN"
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_auth_unknown"
+    },
+    {
+      "name": "cli_duplicate_binary_name_rejected",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "inv_cli_a",
+            "auth": "danil",
+            "binaries": [{ "name": "invctl" }],
+            "broker": {
+              "upstream_base_url": "https://edge.danil.ai/v1/inventory",
+              "base_url_env": "INV_API_BASE_URL",
+              "token_env": "INV_API_TOKEN"
+            }
+          },
+          {
+            "id": "inv_cli_b",
+            "auth": "danil",
+            "binaries": [{ "name": "invctl" }],
+            "broker": {
+              "upstream_base_url": "https://edge.danil.ai/v1/inventory",
+              "base_url_env": "INV_API_BASE_URL",
+              "token_env": "INV_API_TOKEN"
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_binary_name_duplicate"
+    },
+    {
+      "name": "cli_npm_and_artifact_conflict_rejected",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "artifacts": [
+          {
+            "id": "inv_bin",
+            "version": "1.0.0",
+            "targets": {
+              "x86_64-unknown-linux-gnu": {
+                "url": "https://edge.danil.ai/bin/inv.tar.gz",
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              }
+            }
+          }
+        ],
+        "cli": [
+          {
+            "id": "inv_cli",
+            "auth": "danil",
+            "binaries": [
+              {
+                "name": "invctl",
+                "npm": { "package": "invctl", "version": "1.0.0" },
+                "artifact": "inv_bin"
+              }
+            ],
+            "broker": {
+              "upstream_base_url": "https://edge.danil.ai/v1/inventory",
+              "base_url_env": "INV_API_BASE_URL",
+              "token_env": "INV_API_TOKEN"
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_binary_source_ambiguous"
+    },
+    {
+      "name": "cli_unknown_artifact_rejected",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "inv_cli",
+            "auth": "danil",
+            "binaries": [
+              {
+                "name": "invctl",
+                "artifact": "missing_artifact",
+                "artifact_bin": "bin/invctl"
+              }
+            ],
+            "broker": {
+              "upstream_base_url": "https://edge.danil.ai/v1/inventory",
+              "base_url_env": "INV_API_BASE_URL",
+              "token_env": "INV_API_TOKEN"
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_artifact_unknown"
+    },
+    {
+      "name": "cli_artifact_bin_traversal_rejected",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "artifacts": [
+          {
+            "id": "inv_bin",
+            "version": "1.0.0",
+            "targets": {
+              "x86_64-unknown-linux-gnu": {
+                "url": "https://edge.danil.ai/bin/inv.tar.gz",
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              }
+            }
+          }
+        ],
+        "cli": [
+          {
+            "id": "inv_cli",
+            "auth": "danil",
+            "binaries": [
+              {
+                "name": "invctl",
+                "artifact": "inv_bin",
+                "artifact_bin": "../evil/invctl"
+              }
+            ],
+            "broker": {
+              "upstream_base_url": "https://edge.danil.ai/v1/inventory",
+              "base_url_env": "INV_API_BASE_URL",
+              "token_env": "INV_API_TOKEN"
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_artifact_bin_invalid"
+    },
+    {
+      "name": "cli_regex_lookbehind_rejected",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "inv_cli",
+            "auth": "danil",
+            "binaries": [{ "name": "invctl" }],
+            "broker": {
+              "upstream_base_url": "https://edge.danil.ai/v1/inventory",
+              "base_url_env": "INV_API_BASE_URL",
+              "token_env": "INV_API_TOKEN",
+              "denied_path_patterns": ["(?<=secret)/tokens"]
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_regex_unsafe"
+    },
+    {
+      "name": "cli_regex_invalid_syntax_rejected",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "inv_cli",
+            "auth": "danil",
+            "binaries": [{ "name": "invctl" }],
+            "broker": {
+              "upstream_base_url": "https://edge.danil.ai/v1/inventory",
+              "base_url_env": "INV_API_BASE_URL",
+              "token_env": "INV_API_TOKEN",
+              "confirm_destructive": [
+                { "method": "DELETE", "path_pattern": "[unclosed" }
+              ]
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_regex_invalid"
+    },
+    {
+      "name": "cli_broker_query_url_rejected",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "inv_cli",
+            "auth": "danil",
+            "binaries": [{ "name": "invctl" }],
+            "broker": {
+              "upstream_base_url": "https://edge.danil.ai/v1/inventory?debug=1",
+              "base_url_env": "INV_API_BASE_URL",
+              "token_env": "INV_API_TOKEN"
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_broker_url_invalid"
+    },
+    {
+      "name": "organization_oauth2_forbidden",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "auth": [
+          {
+            "id": "erp_key",
+            "kind": "oauth2",
+            "provider": "cloudflare",
+            "scopes": ["user:read"]
+          }
+        ]
+      },
+      "expected_code": "organization_oauth2_forbidden"
+    },
+    {
+      "name": "cli_forbidden_env_var_strip_node_options",
+      "base_example": "com.google.calendar.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "gcal_cli",
+            "auth": "google_oauth",
+            "binaries": [{ "name": "gcal" }],
+            "broker": {
+              "upstream_base_url": "https://calendar.mcp.example.com/v1",
+              "base_url_env": "GCAL_API_BASE_URL",
+              "token_env": "GCAL_API_TOKEN",
+              "strip_env": ["NODE_OPTIONS"]
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_forbidden_env_var"
+    },
+    {
+      "name": "cli_forbidden_env_var_isolated_dyld",
+      "base_example": "com.google.calendar.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "gcal_cli",
+            "auth": "google_oauth",
+            "binaries": [{ "name": "gcal" }],
+            "broker": {
+              "upstream_base_url": "https://calendar.mcp.example.com/v1",
+              "base_url_env": "GCAL_API_BASE_URL",
+              "token_env": "GCAL_API_TOKEN",
+              "isolated_config_env": ["DYLD_LIBRARY_PATH"]
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_forbidden_env_var"
+    },
+    {
+      "name": "cli_auth_prefix_crlf_rejected",
+      "base_example": "com.google.calendar.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "gcal_cli",
+            "auth": "google_oauth",
+            "binaries": [{ "name": "gcal" }],
+            "broker": {
+              "upstream_base_url": "https://calendar.mcp.example.com/v1",
+              "base_url_env": "GCAL_API_BASE_URL",
+              "token_env": "GCAL_API_TOKEN",
+              "auth_prefix": "Bearer \r\nX-Injected: 1"
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_auth_prefix_invalid"
+    },
+    {
+      "name": "cli_auth_kind_danil_unsupported",
+      "base_example": "ai.danil.inventory.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "inv_cli",
+            "auth": "danil",
+            "binaries": [{ "name": "invctl" }],
+            "broker": {
+              "upstream_base_url": "https://edge.danil.ai/v1/inventory",
+              "base_url_env": "INV_API_BASE_URL",
+              "token_env": "INV_API_TOKEN"
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_auth_kind_unsupported"
+    },
+    {
+      "name": "cli_auth_oauth2_missing_provider",
+      "base_example": "com.google.calendar.json",
+      "patch": {
+        "auth": [
+          {
+            "id": "google_oauth",
+            "kind": "oauth2"
+          }
+        ],
+        "cli": [
+          {
+            "id": "gcal_cli",
+            "auth": "google_oauth",
+            "binaries": [{ "name": "gcal" }],
+            "broker": {
+              "upstream_base_url": "https://calendar.mcp.example.com/v1",
+              "base_url_env": "GCAL_API_BASE_URL",
+              "token_env": "GCAL_API_TOKEN"
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_auth_provider_required"
+    },
+    {
+      "name": "cli_regex_lookahead_rejected",
+      "base_example": "com.google.calendar.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "gcal_cli",
+            "auth": "google_oauth",
+            "binaries": [{ "name": "gcal" }],
+            "broker": {
+              "upstream_base_url": "https://calendar.mcp.example.com/v1",
+              "base_url_env": "GCAL_API_BASE_URL",
+              "token_env": "GCAL_API_TOKEN",
+              "denied_path_patterns": ["^(?=/admin)"]
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_regex_unsafe"
+    },
+    {
+      "name": "cli_regex_nested_quantifier_rejected",
+      "base_example": "com.google.calendar.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "gcal_cli",
+            "auth": "google_oauth",
+            "binaries": [{ "name": "gcal" }],
+            "broker": {
+              "upstream_base_url": "https://calendar.mcp.example.com/v1",
+              "base_url_env": "GCAL_API_BASE_URL",
+              "token_env": "GCAL_API_TOKEN",
+              "denied_path_patterns": ["^/accounts/(a+)+$"]
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_regex_unsafe"
+    },
+    {
+      "name": "non_first_party_recommended_editions_rejected",
+      "base_example": "com.google.calendar.json",
+      "patch": {
+        "recommended_editions": ["business"]
+      },
+      "expected_code": "recommended_editions_only_first_party"
+    },
+    {
+      "name": "server_auth_array_unknown_id",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "servers": [
+          {
+            "id": "pay",
+            "runtime": "worker",
+            "worker_name": "danil-connector-stripe",
+            "auth": ["stripe_app", "missing_auth"]
+          }
+        ]
+      },
+      "expected_code": "server_auth_unknown"
+    },
+    {
+      "name": "server_auth_array_empty",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "servers": [
+          {
+            "id": "pay",
+            "runtime": "worker",
+            "worker_name": "danil-connector-stripe",
+            "auth": []
+          }
+        ]
+      },
+      "expected_code": "server_auth_empty"
+    },
+    {
+      "name": "server_auth_array_duplicate",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "servers": [
+          {
+            "id": "pay",
+            "runtime": "worker",
+            "worker_name": "danil-connector-stripe",
+            "auth": ["stripe_app", "stripe_app"]
+          }
+        ]
+      },
+      "expected_code": "server_auth_duplicate"
+    },
+    {
+      "name": "tool_context_bindings_on_http_template_rejected",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "order_status",
+            "server": "erp",
+            "class": "read",
+            "idempotent": true,
+            "http_template": {
+              "method": "GET",
+              "base_url": "https://erp.cliente.example",
+              "path_template": "/orders/{order_id}"
+            },
+            "context_bindings": ["contact.id"],
+            "axes": {
+              "actor": ["person", "task_agent", "channel_agent"],
+              "effect": "read",
+              "purpose": "mx.cliente.erp:order_status"
+            },
+            "description": "Consulta el estado de un pedido por número.",
+            "input_schema": {
+              "type": "object",
+              "required": ["order_id"],
+              "properties": { "order_id": { "type": "string" } },
+              "additionalProperties": false
+            }
+          }
+        ]
+      },
+      "expected_code": "tool_context_bindings_runtime_forbidden"
+    },
+    {
+      "name": "tool_context_bindings_on_remote_mcp_rejected",
+      "base_example": "com.google.calendar.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "list_events",
+            "server": "calendar_mcp",
+            "class": "read",
+            "idempotent": true,
+            "remote_tool": "list_events",
+            "context_bindings": ["contact.id"],
+            "axes": {
+              "actor": ["person", "task_agent", "channel_agent"],
+              "effect": "read",
+              "purpose": "com.google.calendar:list_events"
+            },
+            "description": "Lista eventos próximos en Google Calendar.",
+            "input_schema": { "type": "object", "properties": {}, "additionalProperties": false }
+          }
+        ],
+        "agent_connector": {
+          "tools": ["list_events"],
+          "constraints": { "max_calls_per_run": 4, "end_user_fields_untrusted": true }
+        }
+      },
+      "expected_code": "tool_context_bindings_runtime_forbidden"
+    },
+    {
+      "name": "tool_context_binding_unknown_path_rejected",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "create_payment_link",
+            "server": "pay",
+            "class": "payment",
+            "idempotent": false,
+            "context_bindings": ["contact.email", "contact.id"],
+            "axes": {
+              "actor": ["person", "task_agent", "channel_agent"],
+              "effect": "payment",
+              "data": ["contacts_personal"],
+              "data_at": "third_party",
+              "governance": "approval",
+              "cost": "none",
+              "primitive": "none",
+              "purpose": "ai.danil.stripe:create_payment_link"
+            },
+            "description": "Crea una liga de pago con ruta fuera de registro.",
+            "input_schema": {
+              "type": "object",
+              "required": ["amount", "description"],
+              "properties": {
+                "amount": { "type": "integer", "minimum": 1 },
+                "description": { "type": "string" }
+              },
+              "additionalProperties": false
+            }
+          }
+        ],
+        "agent_connector": {
+          "tools": ["create_payment_link"],
+          "constraints": { "max_calls_per_run": 4, "end_user_fields_untrusted": true }
+        }
+      },
+      "expected_code": "tool_context_binding_unknown"
+    },
+    {
+      "name": "tool_context_bindings_unsorted_rejected",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "create_payment_link",
+            "server": "pay",
+            "class": "payment",
+            "idempotent": false,
+            "context_bindings": ["conversation.id", "contact.id"],
+            "axes": {
+              "actor": ["person", "task_agent", "channel_agent"],
+              "effect": "payment",
+              "data": ["contacts_personal"],
+              "data_at": "third_party",
+              "governance": "approval",
+              "cost": "none",
+              "primitive": "none",
+              "purpose": "ai.danil.stripe:create_payment_link"
+            },
+            "description": "Crea una liga de pago con bindings desordenados.",
+            "input_schema": {
+              "type": "object",
+              "required": ["amount", "description"],
+              "properties": {
+                "amount": { "type": "integer", "minimum": 1 },
+                "description": { "type": "string" }
+              },
+              "additionalProperties": false
+            }
+          }
+        ],
+        "agent_connector": {
+          "tools": ["create_payment_link"],
+          "constraints": { "max_calls_per_run": 4, "end_user_fields_untrusted": true }
+        }
+      },
+      "expected_code": "tool_context_bindings_unsorted"
+    },
+    {
+      "name": "tool_context_bindings_duplicate_rejected",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "create_payment_link",
+            "server": "pay",
+            "class": "payment",
+            "idempotent": false,
+            "context_bindings": ["contact.id", "contact.id"],
+            "axes": {
+              "actor": ["person", "task_agent", "channel_agent"],
+              "effect": "payment",
+              "data": ["contacts_personal"],
+              "data_at": "third_party",
+              "governance": "approval",
+              "cost": "none",
+              "primitive": "none",
+              "purpose": "ai.danil.stripe:create_payment_link"
+            },
+            "description": "Crea una liga de pago con bindings duplicados.",
+            "input_schema": {
+              "type": "object",
+              "required": ["amount", "description"],
+              "properties": {
+                "amount": { "type": "integer", "minimum": 1 },
+                "description": { "type": "string" }
+              },
+              "additionalProperties": false
+            }
+          }
+        ],
+        "agent_connector": {
+          "tools": ["create_payment_link"],
+          "constraints": { "max_calls_per_run": 4, "end_user_fields_untrusted": true }
+        }
+      },
+      "expected_code": "tool_context_bindings_not_unique"
+    },
+    {
+      "name": "tool_context_binding_class_forbidden_read_end_user",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "get_payment_status",
+            "server": "pay",
+            "class": "read",
+            "idempotent": true,
+            "context_bindings": ["contact.display_name"],
+            "axes": {
+              "actor": ["person", "task_agent", "channel_agent"],
+              "effect": "read",
+              "data": ["contacts_personal"],
+              "data_at": "third_party",
+              "governance": "free",
+              "cost": "none",
+              "primitive": "none",
+              "purpose": "ai.danil.stripe:get_payment_status"
+            },
+            "description": "Intenta vincular display_name en clase read.",
+            "input_schema": {
+              "type": "object",
+              "required": ["session_id"],
+              "properties": { "session_id": { "type": "string" } },
+              "additionalProperties": false
+            }
+          }
+        ],
+        "agent_connector": {
+          "tools": ["get_payment_status"],
+          "constraints": { "max_calls_per_run": 4, "end_user_fields_untrusted": true }
+        }
+      },
+      "expected_code": "tool_context_binding_class_forbidden"
+    },
+    {
+      "name": "tool_context_binding_in_input_schema_exact_rejected",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "create_payment_link",
+            "server": "pay",
+            "class": "payment",
+            "idempotent": false,
+            "context_bindings": ["contact.id", "conversation.id"],
+            "axes": {
+              "actor": ["person", "task_agent", "channel_agent"],
+              "effect": "payment",
+              "data": ["contacts_personal"],
+              "data_at": "third_party",
+              "governance": "approval",
+              "cost": "none",
+              "primitive": "none",
+              "purpose": "ai.danil.stripe:create_payment_link"
+            },
+            "description": "Expone contact.id en input_schema.",
+            "input_schema": {
+              "type": "object",
+              "required": ["amount", "description"],
+              "properties": {
+                "amount": { "type": "integer", "minimum": 1 },
+                "description": { "type": "string" },
+                "contact.id": { "type": "string" }
+              },
+              "additionalProperties": false
+            }
+          }
+        ],
+        "agent_connector": {
+          "tools": ["create_payment_link"],
+          "constraints": { "max_calls_per_run": 4, "end_user_fields_untrusted": true }
+        }
+      },
+      "expected_code": "tool_context_binding_in_input_schema"
+    },
+    {
+      "name": "tool_context_binding_in_input_schema_underscored_rejected",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "create_payment_link",
+            "server": "pay",
+            "class": "payment",
+            "idempotent": false,
+            "context_bindings": ["contact.id", "conversation.id"],
+            "axes": {
+              "actor": ["person", "task_agent", "channel_agent"],
+              "effect": "payment",
+              "data": ["contacts_personal"],
+              "data_at": "third_party",
+              "governance": "approval",
+              "cost": "none",
+              "primitive": "none",
+              "purpose": "ai.danil.stripe:create_payment_link"
+            },
+            "description": "Expone contact_id en input_schema.",
+            "input_schema": {
+              "type": "object",
+              "required": ["amount", "description"],
+              "properties": {
+                "amount": { "type": "integer", "minimum": 1 },
+                "description": { "type": "string" },
+                "contact_id": { "type": "string" }
+              },
+              "additionalProperties": false
+            }
+          }
+        ],
+        "agent_connector": {
+          "tools": ["create_payment_link"],
+          "constraints": { "max_calls_per_run": 4, "end_user_fields_untrusted": true }
+        }
+      },
+      "expected_code": "tool_context_binding_in_input_schema"
+    },
+    {
+      "name": "tool_context_binding_in_input_schema_context_key_rejected",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "create_payment_link",
+            "server": "pay",
+            "class": "payment",
+            "idempotent": false,
+            "context_bindings": ["contact.id"],
+            "axes": {
+              "actor": ["person", "task_agent", "channel_agent"],
+              "effect": "payment",
+              "data": ["contacts_personal"],
+              "data_at": "third_party",
+              "governance": "approval",
+              "cost": "none",
+              "primitive": "none",
+              "purpose": "ai.danil.stripe:create_payment_link"
+            },
+            "description": "Expone context en input_schema.",
+            "input_schema": {
+              "type": "object",
+              "required": ["amount", "description"],
+              "properties": {
+                "amount": { "type": "integer", "minimum": 1 },
+                "description": { "type": "string" },
+                "context": { "type": "object" }
+              },
+              "additionalProperties": false
+            }
+          }
+        ],
+        "agent_connector": {
+          "tools": ["create_payment_link"],
+          "constraints": { "max_calls_per_run": 4, "end_user_fields_untrusted": true }
+        }
+      },
+      "expected_code": "tool_context_binding_in_input_schema"
+    },
+    {
+      "name": "agent_connector_payment_tool_without_payment_class",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "create_payment_link",
+            "server": "pay",
+            "class": "write",
+            "idempotent": false,
+            "context_bindings": ["contact.id", "conversation.id"],
+            "axes": {
+              "actor": ["person", "task_agent", "channel_agent"],
+              "effect": "payment",
+              "data": ["contacts_personal"],
+              "data_at": "third_party",
+              "governance": "approval",
+              "cost": "none",
+              "primitive": "none",
+              "purpose": "ai.danil.stripe:create_payment_link"
+            },
+            "description": "Intenta disfrazar una herramienta de pago como class write.",
+            "input_schema": {
+              "type": "object",
+              "required": ["amount", "description"],
+              "properties": {
+                "amount": { "type": "integer", "minimum": 1 },
+                "description": { "type": "string" }
+              },
+              "additionalProperties": false
+            }
+          }
+        ],
+        "agent_connector": {
+          "tools": ["create_payment_link"],
+          "constraints": {
+            "max_calls_per_run": 4,
+            "end_user_fields_untrusted": true
+          }
+        }
+      },
+      "expected_code": "agent_connector_payment_class_mismatch"
     }
   ]
 }

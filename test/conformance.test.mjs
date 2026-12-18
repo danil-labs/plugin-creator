@@ -6,6 +6,7 @@ import {
   REPO_ROOT,
   discoverManifestFiles,
   validateManifestFile,
+  validateManifestObject,
   runConformanceSuite,
   deriveRunsIn,
 } from "../src/validator.mjs";
@@ -14,7 +15,40 @@ test("mirrored danil-contracts conformance corpus passes completely", () => {
   const report = runConformanceSuite();
   assert.equal(report.ok, true, JSON.stringify(report.checks.filter((c) => !c.ok), null, 2));
   assert.equal(report.failed, 0);
-  assert.ok(report.total >= 36, `expected at least 36 conformance checks, got ${report.total}`);
+  assert.ok(report.total >= 93, `expected at least 93 conformance checks, got ${report.total}`);
+});
+
+test("ai.danil.stripe.json validates alternative server auth array and context_bindings rules", () => {
+  const stripePath = join(REPO_ROOT, "conformance", "examples", "ai.danil.stripe.json");
+  const stripe = JSON.parse(readFileSync(stripePath, "utf8"));
+  const okRes = validateManifestObject(stripe, { strict: true });
+  assert.equal(okRes.ok, true, JSON.stringify(okRes.errors, null, 2));
+  assert.deepEqual(stripe.servers[0].auth, ["stripe_app", "stripe_rak"]);
+  assert.deepEqual(stripe.tools[0].context_bindings, ["contact.id", "conversation.id"]);
+
+  const emptyAuth = structuredClone(stripe);
+  emptyAuth.servers[0].auth = [];
+  const emptyAuthRes = validateManifestObject(emptyAuth, { strict: true });
+  assert.equal(emptyAuthRes.ok, false);
+  assert.ok(emptyAuthRes.errors.some((e) => e.code === "server_auth_empty"));
+
+  const dupAuth = structuredClone(stripe);
+  dupAuth.servers[0].auth = ["stripe_app", "stripe_app"];
+  const dupAuthRes = validateManifestObject(dupAuth, { strict: true });
+  assert.equal(dupAuthRes.ok, false);
+  assert.ok(dupAuthRes.errors.some((e) => e.code === "server_auth_duplicate"));
+
+  const unknownBinding = structuredClone(stripe);
+  unknownBinding.tools[0].context_bindings = ["contact.nonexistent"];
+  const unknownBindingRes = validateManifestObject(unknownBinding, { strict: true });
+  assert.equal(unknownBindingRes.ok, false);
+  assert.ok(unknownBindingRes.errors.some((e) => e.code === "tool_context_binding_unknown"));
+
+  const dupBindings = structuredClone(stripe);
+  dupBindings.tools[0].context_bindings = ["contact.id", "contact.id"];
+  const dupBindingsRes = validateManifestObject(dupBindings, { strict: true });
+  assert.equal(dupBindingsRes.ok, false);
+  assert.ok(dupBindingsRes.errors.some((e) => e.code === "tool_context_bindings_not_unique"));
 });
 
 test("all 5 starter templates exist, pass strict validation, and resolve local asset refs", () => {

@@ -27,9 +27,10 @@ Every plugin declares **four fixed faces** in `extension.json`, even when a face
 
 Everything used by task agents (and by people invoking tools directly):
 
-- `servers[]` declares **how** tools execute (`http_template`, `remote_mcp`, `service`, `worker`, `local_stdio`, `danil_api`).
+- `servers[]` declares **how** tools execute (`http_template`, `remote_mcp`, `service`, `worker`, `local_stdio`, `danil_api`). Each server's `auth` field accepts either a single `auth[].id` string or a non-empty unique array of alternative `auth[].id` values when a server supports multiple authentication methods (for example OAuth2 or a restricted API key).
 - `tools[]` declares each tool's schema, operation class (`read`, `write`, `payment`, `destructive`), idempotency, short `description` (≤ 160 characters), optional `help` (≤ 4 KiB), and Base Danil `axes`.
   - Keep `description` crisp and push enum values and formats into `input_schema`. Short descriptions keep MCP `tools/list` payloads compact across all installed plugins.
+  - Tools backed by `worker` or `service` servers may also declare optional `context_bindings`: a unique, lexicographically sorted array of paths from the mirrored `context-paths.v1.json` registry (for example `["contact.id", "conversation.id"]`) whose `allowed_classes` include `tool.class`. Bound context values are injected by the runtime and **must never** appear in `input_schema`.
 - `skills[]` bundles Markdown Agent Skills (`SKILL.md`) that teach task agents *how* to combine the plugin's tools well.
 - `clis[]` and `artifacts[]` ship local binaries and CLIs for `local_stdio` plugins, pinned by target triple and `sha256`.
 
@@ -40,6 +41,7 @@ The **mini-MCP** exposed to automated channel agents responding to end-user mess
 - `agent_connector.tools` **must be a subset** of `tools[]`. It can never expose tools not declared on the Work face.
 - If a tool declares `axes.actor`, it must include `"channel_agent"` to appear in `agent_connector.tools`.
 - `class: "destructive"` tools are rejected from `agent_connector` unless explicitly listed in `constraints.reviewed_destructive_tools`.
+- Payment tools in `agent_connector.tools` must declare both `class: "payment"` and `axes.effect: "payment"` (`agent_connector_payment_class_mismatch`); amount and currency caps are enforced in Hub grant constraints, not in `agent_connector.constraints`.
 - Always set `constraints.end_user_fields_untrusted: true` and a conservative `constraints.max_calls_per_run` (for example `4`–`6`) so prompt injection from customer messages cannot trigger runaway calls.
 - When an organization has no active channel agent, this face stays dormant with zero runtime cost.
 
@@ -153,7 +155,22 @@ Use for standalone plugin backends (`runtime: "service"` or `worker`) that trust
 
 Use for offline local tools or public unauthenticated endpoints.
 
-### 4.5 Local execution with proxy (`local_stdio` and `clis[]`)
+### 4.5 Alternative auth methods on a server (`servers[].auth`)
+
+When a server can authenticate with more than one method declared in `auth[]` (for example an OAuth2 app or a static restricted API key), set `servers[].auth` to a non-empty array of unique `auth[].id` strings:
+
+```json
+{
+  "id": "pay",
+  "runtime": "worker",
+  "worker_name": "example-payments-worker",
+  "auth": ["payments_oauth", "payments_api_key"]
+}
+```
+
+Pair each entry with a `connections[]` item if organization admins can choose which credential to connect. A single string (`"auth": "payments_oauth"`) remains valid and backwards-compatible.
+
+### 4.6 Local execution with proxy (`local_stdio` and `clis[]`)
 
 When a plugin runs locally on a user's machine or workspace VM:
 

@@ -6,7 +6,7 @@
 
 **The public toolkit for declaring and validating Danil plugins (`extension-manifest-v1`):** a byte-exact public mirror of the normative JSON Schema and validation rules, a zero-dependency `plugin-creator validate` CLI, five starter templates, a conformance corpus, a design guide, and a `create-plugin` skill.
 
-> **Normative source:** `danil-labs/danil-contracts` (`platform/extension-manifest-v1` and `platform/base-danil-v1`) remains the single normative source of truth. This repository mirrors its schemas, contract validator, and conformance vectors verbatim, verified in CI by `scripts/check-schema-sync.mjs`.
+> **Normative source:** `danil-labs/danil-contracts` (`platform/extension-manifest-v1`, `platform/base-danil-v1`, and `platform/connectors-v1/registry/context-paths.v1.json`) remains the single normative source of truth. This repository mirrors its schemas, contract validator, context-path registry, and conformance vectors verbatim, verified in CI by `scripts/check-schema-sync.mjs`.
 
 ## One manifest, four fixed faces (+ Connections)
 

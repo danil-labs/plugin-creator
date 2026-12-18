@@ -1,6 +1,6 @@
 # Danil Extension Manifest v1 — Specification
 
-This document describes `extension-manifest-v1` and `base-danil-v1` (axes v1), mirrored verbatim from the normative contract in `danil-labs/danil-contracts` (`platform/extension-manifest-v1` and `platform/base-danil-v1`).
+This document describes `extension-manifest-v1` and `base-danil-v1` (axes v1), mirrored verbatim from the normative contract in `danil-labs/danil-contracts` (`platform/extension-manifest-v1`, `platform/base-danil-v1`, and `platform/connectors-v1/registry/context-paths.v1.json`).
 
 If any prose in this file disagrees with the mirrored JSON Schemas or `src/platform/*/contract.mjs`, the schemas and `contract.mjs` (synced from `danil-contracts`) win.
 
@@ -27,8 +27,8 @@ Required top-level fields:
 | `display` | `{ name, summary, icon? }` | Localized text (`es` required, `en` optional, 1–240 chars each) |
 | `base` | `{ axes_version: 1 }` | Base Danil axes contract version |
 | `auth` | Non-empty array of `authMethod` | **Auth face** (at least one entry; use `kind: "none"` when unauthenticated) |
-| `servers` | Array of `serverSpec` | Execution endpoints/runtimes |
-| `tools` | Array of `toolSpec` | Tool definitions projected to MCP, channel mini-MCP, CLI, and UI |
+| `servers` | Array of `serverSpec` | Execution endpoints/runtimes (`servers[].auth` accepts a single `auth[].id` or a non-empty unique array of alternative `auth[].id` values) |
+| `tools` | Array of `toolSpec` | Tool definitions projected to MCP, channel mini-MCP, CLI, and UI (`worker`/`service` tools may declare optional sorted, unique `context_bindings` from `context-paths.v1.json`, never in `input_schema`) |
 | `agent_connector` | `{ tools[], descriptions?, constraints? }` | **Channel face**: mini-MCP subset for channel agents |
 | `ui` | `{ screens[], chat[] }` | **UI face**: Level 1 iframe screens and Level 2 `ui://` chat components |
 | `permissions` | `{ hosts[], danil_scopes[], data[], effects[] }` | Maximum permission ceiling requested by the plugin |
@@ -102,6 +102,8 @@ The validator emits stable machine-readable error codes identical to `danil-cont
 | `connection_auth_unknown` | `connections[].auth` references an unknown `auth[].id` |
 | `server_id_duplicate` | Duplicate `servers[].id` |
 | `server_auth_unknown` | `servers[].auth` references an unknown `auth[].id` |
+| `server_auth_empty` | `servers[].auth` array is empty |
+| `server_auth_duplicate` | `servers[].auth` array repeats an `auth[].id` |
 | `server_artifact_unknown` | `servers[].artifact` references an unknown `artifacts[].id` |
 | `organization_runtime_restricted` | `tier: "organization"` server uses a runtime outside `{http_template, remote_mcp}` |
 | `remote_mcp_url_required` | `runtime: "remote_mcp"` server omits `remote_url` |
@@ -111,6 +113,13 @@ The validator emits stable machine-readable error codes identical to `danil-cont
 | `tool_auth_unknown` | `tools[].auth` references an unknown `auth[].id` |
 | `tool_meter_unknown` | `tools[].meter` or `axes.cost` references an unknown `billing.meters[].id` |
 | `tool_url_invalid` | `tools[].http_template.base_url` is not standard HTTPS |
+| `tool_context_bindings_invalid` | `tools[].context_bindings` is not an array of string paths |
+| `tool_context_bindings_runtime_forbidden` | `tools[].context_bindings` declared on a server runtime other than `worker` or `service` |
+| `tool_context_bindings_not_unique` | `tools[].context_bindings` contains duplicate paths |
+| `tool_context_bindings_unsorted` | `tools[].context_bindings` is not sorted lexicographically |
+| `tool_context_binding_unknown` | `tools[].context_bindings` includes a path absent from `context-paths.v1.json` |
+| `tool_context_binding_class_forbidden` | `tools[].class` is not permitted for a path in `tools[].context_bindings` |
+| `tool_context_binding_in_input_schema` | Bound context path (or `context` / underscored / `danil_*` variant) is exposed in `tools[].input_schema` |
 | `tool_effect_not_in_permissions` | `tools[].axes.effect` is missing from `permissions.effects` |
 | `tool_data_not_in_permissions` | Non-`none` value in `tools[].axes.data` is missing from `permissions.data` |
 | `organization_iframe_forbidden` | `tier: "organization"` declares Level 1 `ui.screens[]` |
@@ -119,4 +128,5 @@ The validator emits stable machine-readable error codes identical to `danil-cont
 | `agent_connector_unknown_tool` | `agent_connector.tools` references an unknown tool |
 | `agent_connector_actor_mismatch` | Tool in `agent_connector.tools` declares `axes.actor` without `channel_agent` |
 | `agent_connector_destructive_forbidden` | `class: "destructive"` tool in `agent_connector.tools` is not listed in `constraints.reviewed_destructive_tools` |
+| `agent_connector_payment_class_mismatch` | Payment tool in `agent_connector.tools` does not pair `class: "payment"` with `axes.effect: "payment"` |
 | `axes_invalid_object`, `runs_in_forbidden_in_manifest`, `effect_invalid`, `purpose_invalid_format`, `purpose_prefix_mismatch`, `effect_class_mismatch`, `actor_invalid`, `data_invalid`, `data_at_invalid`, `governance_invalid`, `governance_below_minimum`, `cost_invalid`, `primitive_invalid`, `primitive_reserved_first_party`, `axes_unknown_key`, `runtime_unknown` | Base Danil axes validation errors (`base-danil-v1`) |

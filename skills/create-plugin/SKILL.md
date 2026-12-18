@@ -25,7 +25,7 @@ Reference files live two folders up (`../..`) inside `danil-labs/plugin-creator`
    - `service-with-db`: standalone HTTPS service with its own tenant-isolated DB (`auth.kind: "danil"` with `aud: "ext:<id>"`, `events[]`).
    - `full-ui`: reviewed plugin with Level 1 `bridge` iframe screen, Level 2 `ui://` chat cards, skills, and connections.
 3. **Design all four fixed faces (+ optional Connections):**
-   - **Work:** `servers[]`, `tools[]` (descriptions ≤ 160 chars, enums/formats in `input_schema`), optional `skills[]`, `clis[]`, `artifacts[]`.
+   - **Work:** `servers[]` (`servers[].auth` accepts one `auth[].id` or a non-empty unique array of alternatives), `tools[]` (descriptions ≤ 160 chars, enums/formats in `input_schema`; optional sorted unique `context_bindings` from `context-paths.v1.json` on `worker`/`service` servers only, never in `input_schema`), optional `skills[]`, `clis[]`, `artifacts[]`.
    - **Channel:** `agent_connector` strictly a subset of `tools[]`, with `end_user_fields_untrusted: true`, conservative `max_calls_per_run`, and no `destructive` tools unless explicitly reviewed.
    - **UI:** `ui.screens[]` (forbidden for `tier: "organization"`) and `ui.chat[]`.
    - **Auth:** at least one entry in `auth[]` (`danil`, `oauth2`, `secret`, or `none`). Never embed keys or `{{...}}` / `${...}` placeholders.

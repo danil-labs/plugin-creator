@@ -1,0 +1,143 @@
+{
+  "manifest_version": 1,
+  "id": "ai.danil.messaging",
+  "slug": "messaging",
+  "version": "1.0.0",
+  "publisher": { "id": "danil", "tier": "first_party" },
+  "scope": "vertical",
+  "removable": true,
+  "default_installed": true,
+  "plan_minimum": "pro",
+  "display": {
+    "name": { "es": "Mensajería", "en": "Messaging" },
+    "summary": {
+      "es": "Canales de atención (WhatsApp, Instagram, Messenger y Web) y campañas en un solo lugar.",
+      "en": "Messaging channels (WhatsApp, Instagram, Messenger and Web) and campaigns."
+    }
+  },
+  "base": { "axes_version": 1 },
+  "auth": [
+    {
+      "id": "danil",
+      "kind": "danil",
+      "audience": "ext:ai.danil.messaging",
+      "scopes": ["messaging:read", "messaging:send", "messaging:channels:manage"]
+    }
+  ],
+  "servers": [
+    {
+      "id": "gateway",
+      "runtime": "service",
+      "auth": "danil",
+      "base_url": "https://edge.danil.ai/v1/messaging"
+    }
+  ],
+  "tools": [
+    {
+      "name": "messaging_channels_list",
+      "server": "gateway",
+      "class": "read",
+      "idempotent": true,
+      "operation": "GET /channels",
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "read",
+        "primitive": "channels",
+        "purpose": "ai.danil.messaging:channels_list"
+      },
+      "description": "Lista los canales de mensajería conectados de la organización.",
+      "input_schema": { "type": "object", "properties": {}, "additionalProperties": false }
+    },
+    {
+      "name": "messaging_message_send",
+      "server": "gateway",
+      "class": "write",
+      "idempotent": false,
+      "operation": "POST /conversations/{conversation_id}/messages",
+      "axes": {
+        "actor": ["person", "task_agent", "channel_agent"],
+        "effect": "external_send",
+        "data": ["contacts_personal"],
+        "primitive": "channels",
+        "purpose": "ai.danil.messaging:message_send"
+      },
+      "description": "Envía una respuesta a una conversación activa.",
+      "input_schema": {
+        "type": "object",
+        "required": ["conversation_id", "text"],
+        "properties": {
+          "conversation_id": { "type": "string" },
+          "text": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "agent_connector": {
+    "tools": ["messaging_message_send"],
+    "descriptions": {
+      "messaging_message_send": "Envía respuesta al contacto por su canal activo."
+    },
+    "constraints": {
+      "max_calls_per_run": 6,
+      "end_user_fields_untrusted": true
+    }
+  },
+  "connections": [
+    {
+      "id": "channels",
+      "kind": "messaging_channel",
+      "title": { "es": "Canales de mensajería", "en": "Messaging channels" },
+      "auth": "danil",
+      "providers": ["whatsapp", "instagram", "messenger", "web"]
+    }
+  ],
+  "ui": {
+    "screens": [
+      {
+        "id": "inbox",
+        "title": { "es": "Inbox", "en": "Inbox" },
+        "entry": "https://messaging.danil.ai/?module=inbox&hide_agent_list=1",
+        "auth_mode": "bridge",
+        "rail_slot": "messaging",
+        "tools": ["messaging_channels_list", "messaging_message_send"]
+      },
+      {
+        "id": "campaigns",
+        "title": { "es": "Campañas", "en": "Campaigns" },
+        "entry": "https://messaging.danil.ai/?module=campaigns&hide_agent_list=1",
+        "auth_mode": "bridge",
+        "tools": ["messaging_channels_list"]
+      }
+    ],
+    "rail": [
+      {
+        "id": "inbox",
+        "label": { "es": "Inbox", "en": "Inbox" },
+        "icon": "inbox",
+        "screen": "inbox",
+        "badge": { "source": "messaging_unread" }
+      },
+      {
+        "id": "campaigns",
+        "label": { "es": "Campañas", "en": "Campaigns" },
+        "icon": "megaphone",
+        "screen": "campaigns"
+      }
+    ],
+    "chat": [
+      {
+        "id": "connect-channel",
+        "resource": "ui://danil-messaging/connect",
+        "for_tools": ["messaging_channels_list"],
+        "auth_mode": "bridge"
+      }
+    ]
+  },
+  "permissions": {
+    "hosts": ["edge.danil.ai", "messaging.danil.ai"],
+    "danil_scopes": ["messaging:read", "messaging:send", "messaging:channels:manage"],
+    "data": ["contacts_personal", "org"],
+    "effects": ["read", "external_send"]
+  }
+}

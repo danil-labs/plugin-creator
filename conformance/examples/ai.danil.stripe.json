@@ -1,0 +1,177 @@
+{
+  "manifest_version": 1,
+  "id": "ai.danil.stripe",
+  "slug": "stripe",
+  "version": "1.0.0",
+  "publisher": { "id": "danil", "tier": "first_party" },
+  "scope": "vertical",
+  "install_scope": "organization",
+  "removable": true,
+  "default_installed": false,
+  "plan_minimum": "pro",
+  "display": {
+    "name": { "es": "Stripe", "en": "Stripe" },
+    "summary": {
+      "es": "Cobra con ligas de pago y revisa los ingresos de la cuenta de Stripe de tu organización.",
+      "en": "Collect payments with checkout links and review revenue from your organization's Stripe account."
+    },
+    "icon": "credit-card"
+  },
+  "base": { "axes_version": 1 },
+  "auth": [
+    {
+      "id": "stripe_app",
+      "kind": "oauth2",
+      "provider": "stripe",
+      "scopes": [
+        "checkout_session_write",
+        "checkout_session_read",
+        "payment_intent_read",
+        "charge_read",
+        "customer_read",
+        "subscription_read",
+        "invoice_read",
+        "balance_read",
+        "payout_read",
+        "event_read"
+      ]
+    },
+    {
+      "id": "stripe_rak",
+      "kind": "secret",
+      "slots": [
+        { "name": "restricted_key", "inject": { "as": "bearer", "name": "Authorization" } }
+      ]
+    }
+  ],
+  "servers": [
+    {
+      "id": "pay",
+      "runtime": "worker",
+      "worker_name": "danil-connector-stripe",
+      "auth": ["stripe_app", "stripe_rak"]
+    }
+  ],
+  "tools": [
+    {
+      "name": "create_payment_link",
+      "server": "pay",
+      "class": "payment",
+      "idempotent": false,
+      "context_bindings": ["contact.id", "conversation.id"],
+      "axes": {
+        "actor": ["person", "task_agent", "channel_agent"],
+        "effect": "payment",
+        "data": ["contacts_personal"],
+        "data_at": "third_party",
+        "governance": "approval",
+        "cost": "none",
+        "primitive": "none",
+        "purpose": "ai.danil.stripe:create_payment_link"
+      },
+      "description": "Crea una liga de pago en Stripe Checkout para el contacto activo.",
+      "input_schema": {
+        "type": "object",
+        "required": ["amount", "description"],
+        "properties": {
+          "amount": { "type": "integer", "minimum": 1 },
+          "description": { "type": "string", "minLength": 1, "maxLength": 240 },
+          "quantity": { "type": "integer", "minimum": 1, "maximum": 100 }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_payment_status",
+      "server": "pay",
+      "class": "read",
+      "idempotent": true,
+      "context_bindings": ["contact.id"],
+      "axes": {
+        "actor": ["person", "task_agent", "channel_agent"],
+        "effect": "read",
+        "data": ["contacts_personal"],
+        "data_at": "third_party",
+        "governance": "free",
+        "cost": "none",
+        "primitive": "none",
+        "purpose": "ai.danil.stripe:get_payment_status"
+      },
+      "description": "Consulta el estado de una sesión de pago en Stripe del contacto activo.",
+      "input_schema": {
+        "type": "object",
+        "required": ["session_id"],
+        "properties": {
+          "session_id": { "type": "string", "minLength": 1, "maxLength": 128 }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "revenue_summary",
+      "server": "pay",
+      "class": "read",
+      "idempotent": true,
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "read",
+        "data": ["org"],
+        "data_at": "third_party",
+        "governance": "free",
+        "cost": "none",
+        "primitive": "none",
+        "purpose": "ai.danil.stripe:revenue_summary"
+      },
+      "description": "Resume los ingresos netos de la cuenta de Stripe en un periodo.",
+      "input_schema": {
+        "type": "object",
+        "required": ["from_date", "to_date"],
+        "properties": {
+          "from_date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+          "to_date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "agent_connector": {
+    "tools": ["create_payment_link", "get_payment_status"],
+    "descriptions": {
+      "create_payment_link": "Genera una liga de pago en Stripe para el contacto activo.",
+      "get_payment_status": "Consulta el estado de una sesión de pago del contacto activo."
+    },
+    "constraints": {
+      "max_calls_per_run": 4,
+      "end_user_fields_untrusted": true
+    }
+  },
+  "connections": [
+    {
+      "id": "stripe_account",
+      "kind": "oauth_account",
+      "title": { "es": "Cuenta de Stripe", "en": "Stripe account" },
+      "auth": "stripe_app",
+      "providers": ["stripe"]
+    },
+    {
+      "id": "stripe_restricted_key",
+      "kind": "api_key",
+      "title": { "es": "Llave restringida de Stripe", "en": "Stripe restricted key" },
+      "auth": "stripe_rak",
+      "providers": ["stripe"]
+    }
+  ],
+  "events": [
+    { "type": "ai.danil.extensions.stripe.payment.succeeded.v1" }
+  ],
+  "ui": {
+    "screens": [],
+    "chat": []
+  },
+  "permissions": {
+    "hosts": ["api.stripe.com"],
+    "danil_scopes": [],
+    "data": ["contacts_personal", "org"],
+    "effects": ["read", "payment"]
+  }
+}
