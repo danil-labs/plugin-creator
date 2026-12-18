@@ -10,6 +10,14 @@ test("local mirror lockfile matches every mirrored file byte-for-byte", () => {
   const result = verifyMirrorSync({ repoRoot: REPO_ROOT });
   assert.equal(result.ok, true, JSON.stringify(result.failures, null, 2));
   assert.equal(result.checked, MIRRORED_FILES.length);
+  assert.ok(
+    MIRRORED_FILES.some(
+      (entry) =>
+        entry.local === "src/platform/connectors-v1/registry/context-paths.v1.json" &&
+        entry.upstream === "platform/connectors-v1/registry/context-paths.v1.json",
+    ),
+    "context-paths.v1.json must be tracked as a byte-exact mirror",
+  );
 });
 
 test("verifyMirrorSync detects local drift and upstream misalignment", () => {

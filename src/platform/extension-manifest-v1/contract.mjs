@@ -1,11 +1,23 @@
 // Validador normativo de referencia para `platform/extension-manifest-v1`.
 // Implementa todas las reglas cruzadas que JSON Schema no expresa.
 
+import { readFileSync } from "node:fs";
 import { validateToolAxes } from "../base-danil-v1/contract.mjs";
+
+const CONTEXT_PATHS_REGISTRY = JSON.parse(
+  readFileSync(new URL("../connectors-v1/registry/context-paths.v1.json", import.meta.url), "utf8"),
+);
+
+export const CONTEXT_PATH_MAP = new Map(
+  CONTEXT_PATHS_REGISTRY.paths.map((entry) => [entry.path, entry]),
+);
+export const CONTEXT_BINDINGS_ALLOWED_RUNTIMES = new Set(["worker", "service"]);
 
 export const CORE_EXTENSION_ID = "ai.danil.core";
 export const MESSAGING_EXTENSION_ID = "ai.danil.messaging";
 export const INVENTORY_EXTENSION_ID = "ai.danil.inventory";
+export const CLOUDFLARE_EXTENSION_ID = "ai.danil.cloudflare";
+export const LIBREOFFICE_EXTENSION_ID = "ai.danil.libreoffice";
 
 export const RUNTIMES = Object.freeze([
   "http_template",
@@ -17,6 +29,26 @@ export const RUNTIMES = Object.freeze([
 ]);
 
 export const ORGANIZATION_ALLOWED_RUNTIMES = new Set(["http_template", "remote_mcp"]);
+
+export const FORBIDDEN_CLI_ENV_VARS = Object.freeze([
+  "PATH",
+  "LD_PRELOAD",
+  "LD_LIBRARY_PATH",
+  "DYLD_INSERT_LIBRARIES",
+  "DYLD_LIBRARY_PATH",
+  "NODE_OPTIONS",
+  "HOME",
+  "SHELL",
+  "USER",
+  "DANIL_MCP_KEY",
+  "DANIL_AUTH_SOCKET",
+]);
+
+const FORBIDDEN_CLI_ENV_SET = new Set(FORBIDDEN_CLI_ENV_VARS);
+const CLI_NPM_PACKAGE_RE = /^(?:@[a-z0-9][a-z0-9._-]{0,63}\/)?[a-z0-9][a-z0-9._-]{0,127}$/;
+const CLI_NPM_EXACT_VERSION_RE = /^[0-9]+\.[0-9]+\.[0-9]+$/;
+const CLI_NPM_INTEGRITY_RE = /^sha512-[A-Za-z0-9+/=]{86,90}$/;
+const CLI_AUTH_PREFIX_RE = /^[\x20-\x7E]{0,32}$/;
 
 // Regla § 1.10 / ADR § 7: ningún plugin ejecuta IA por su cuenta.
 export const FORBIDDEN_AI_HOSTS = Object.freeze([
@@ -69,6 +101,122 @@ function extractHttpsHost(urlStr) {
   return parsed.hostname.toLowerCase();
 }
 
+function extractHttpsBaseUrlHost(urlStr) {
+  if (typeof urlStr !== "string") return null;
+  if (urlStr.includes("?") || urlStr.includes("#")) return null;
+  let parsed;
+  try {
+    parsed = new URL(urlStr);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:") return null;
+  if (parsed.port && parsed.port !== "443") return null;
+  if (parsed.username || parsed.password) return null;
+  if (parsed.search || parsed.hash) return null;
+  return parsed.hostname.toLowerCase();
+}
+
+function parseRepeatingQuantifier(pattern, idx) {
+  const ch = pattern[idx];
+  if (ch === "+" || ch === "*") return idx + 1;
+  if (ch === "{") {
+    const m = /^\{(\d+)(?:,(\d*))?\}/.exec(pattern.slice(idx));
+    if (m) {
+      const min = Number(m[1]);
+      const hasComma = m[0].includes(",");
+      const max = m[2] === undefined ? min : m[2] === "" ? Infinity : Number(m[2]);
+      if (max > 1 || (hasComma && m[2] === "")) {
+        return idx + m[0].length;
+      }
+    }
+  }
+  return -1;
+}
+
+function hasUnsupportedRegexConstruct(pattern) {
+  let inClass = false;
+  const groupHasQuantifier = [];
+  for (let i = 0; i < pattern.length; i += 1) {
+    const ch = pattern[i];
+    if (ch === "\\") {
+      const next = pattern[i + 1];
+      if (!inClass && next !== undefined && ((next >= "1" && next <= "9") || next === "k")) {
+        return true;
+      }
+      i += 1;
+      continue;
+    }
+    if (ch === "[") {
+      inClass = true;
+      continue;
+    }
+    if (ch === "]") {
+      inClass = false;
+      continue;
+    }
+    if (inClass) continue;
+
+    if (ch === "(") {
+      if (pattern[i + 1] === "?") {
+        const third = pattern[i + 2];
+        if (third === "=" || third === "!") return true;
+        if (third === "<" && (pattern[i + 3] === "=" || pattern[i + 3] === "!")) return true;
+      }
+      groupHasQuantifier.push(false);
+      continue;
+    }
+    if (ch === ")") {
+      const innerHadQuantifier = groupHasQuantifier.length > 0 ? groupHasQuantifier.pop() : false;
+      const quantEnd = parseRepeatingQuantifier(pattern, i + 1);
+      if (quantEnd !== -1) {
+        if (innerHadQuantifier) return true;
+        if (groupHasQuantifier.length > 0) {
+          groupHasQuantifier[groupHasQuantifier.length - 1] = true;
+        }
+        i = quantEnd - 1;
+      } else if (innerHadQuantifier && groupHasQuantifier.length > 0) {
+        groupHasQuantifier[groupHasQuantifier.length - 1] = true;
+      }
+      continue;
+    }
+
+    const quantEnd = parseRepeatingQuantifier(pattern, i);
+    if (quantEnd !== -1) {
+      if (groupHasQuantifier.length > 0) {
+        groupHasQuantifier[groupHasQuantifier.length - 1] = true;
+      }
+      i = quantEnd - 1;
+    }
+  }
+  return false;
+}
+
+function validateBrokerRegex(pattern, label, errors) {
+  if (typeof pattern !== "string" || pattern.length === 0 || pattern.length > 256) {
+    errors.push({
+      code: "cli_regex_invalid",
+      detail: `${label} debe ser una expresión regular no vacía de hasta 256 caracteres`,
+    });
+    return;
+  }
+  if (hasUnsupportedRegexConstruct(pattern)) {
+    errors.push({
+      code: "cli_regex_unsafe",
+      detail: `${label} no admite lookarounds, backreferences ni cuantificadores anidados: '${pattern}'`,
+    });
+    return;
+  }
+  try {
+    new RegExp(pattern);
+  } catch {
+    errors.push({
+      code: "cli_regex_invalid",
+      detail: `${label} no compila como RegExp válida: '${pattern}'`,
+    });
+  }
+}
+
 function targetsInferencePath(...parts) {
   const combined = parts
     .filter((p) => typeof p === "string" && p.length > 0)
@@ -86,6 +234,35 @@ function containsSecretTemplate(node) {
     );
   }
   return false;
+}
+
+function collectInputSchemaKeys(node, out = new Set()) {
+  if (!node || typeof node !== "object") return out;
+  if (Array.isArray(node)) {
+    for (const item of node) collectInputSchemaKeys(item, out);
+    return out;
+  }
+  if (node.properties && typeof node.properties === "object" && !Array.isArray(node.properties)) {
+    for (const [key, child] of Object.entries(node.properties)) {
+      out.add(key);
+      collectInputSchemaKeys(child, out);
+    }
+  }
+  if (Array.isArray(node.required)) {
+    for (const req of node.required) {
+      if (typeof req === "string") out.add(req);
+    }
+  }
+  for (const sub of ["items", "additionalProperties", "oneOf", "anyOf", "allOf", "$defs", "definitions"]) {
+    if (node[sub] && typeof node[sub] === "object") {
+      if (sub === "$defs" || sub === "definitions") {
+        for (const def of Object.values(node[sub])) collectInputSchemaKeys(def, out);
+      } else {
+        collectInputSchemaKeys(node[sub], out);
+      }
+    }
+  }
+  return out;
 }
 
 export function isSupportedManifestVersion(version) {
@@ -136,10 +313,39 @@ export function validateExtensionManifest(manifest) {
     });
   }
 
+  if (isCore && manifest.install_scope === "personal") {
+    errors.push({
+      code: "core_personal_scope_forbidden",
+      detail: "ai.danil.core no puede declarar install_scope=personal",
+    });
+  }
+
   if (tier === "first_party" && !isCore && manifest.plan_minimum === "free") {
     errors.push({
       code: "free_plan_first_party_forbidden",
       detail: "Free no instala plugins de Danil; plan_minimum debe ser pro, team o enterprise",
+    });
+  }
+
+  if (
+    Array.isArray(manifest.default_installed_editions) &&
+    manifest.default_installed_editions.length > 0 &&
+    tier !== "first_party"
+  ) {
+    errors.push({
+      code: "default_installed_editions_only_first_party",
+      detail: "default_installed_editions está reservado a publisher.tier=first_party",
+    });
+  }
+
+  if (
+    Array.isArray(manifest.recommended_editions) &&
+    manifest.recommended_editions.length > 0 &&
+    tier !== "first_party"
+  ) {
+    errors.push({
+      code: "recommended_editions_only_first_party",
+      detail: "recommended_editions está reservado a publisher.tier=first_party",
     });
   }
 
@@ -195,11 +401,19 @@ export function validateExtensionManifest(manifest) {
 
   // Auth face
   const authIds = new Set();
+  const authMap = new Map();
   for (const auth of manifest.auth ?? []) {
     if (authIds.has(auth.id)) {
       errors.push({ code: "auth_id_duplicate", detail: `auth.id duplicado: ${auth.id}` });
     }
     authIds.add(auth.id);
+    if (!authMap.has(auth.id)) authMap.set(auth.id, auth);
+    if (tier === "organization" && auth.kind === "oauth2") {
+      errors.push({
+        code: "organization_oauth2_forbidden",
+        detail: `auth '${auth.id}': publisher.tier=organization no puede declarar auth kind=oauth2 (proveedores OAuth reservados a first_party y verified)`,
+      });
+    }
     if (auth.kind === "danil") {
       if (!isCore) {
         const expectedAud = `ext:${id}`;
@@ -268,6 +482,227 @@ export function validateExtensionManifest(manifest) {
     }
   }
 
+  // CLI face (genérica: binarios npm fijo o artefacto + broker HTTP local)
+  if (Array.isArray(manifest.cli) && manifest.cli.length > 0) {
+    if (tier !== "first_party" && tier !== "verified") {
+      errors.push({
+        code: "organization_cli_forbidden",
+        detail: "la cara cli[] solo está permitida en publisher.tier=first_party o verified",
+      });
+    }
+
+    const cliIds = new Set();
+    const cliBinaryNames = new Set();
+
+    for (const cliFace of manifest.cli) {
+      if (!cliFace || typeof cliFace !== "object" || Array.isArray(cliFace)) {
+        errors.push({
+          code: "cli_invalid_entry",
+          detail: "cada entrada de cli[] debe ser un objeto",
+        });
+        continue;
+      }
+
+      if (cliFace.id) {
+        if (cliIds.has(cliFace.id)) {
+          errors.push({
+            code: "cli_id_duplicate",
+            detail: `cli.id duplicado: '${cliFace.id}'`,
+          });
+        }
+        cliIds.add(cliFace.id);
+      }
+
+      const cliAuth = cliFace.auth ? authMap.get(cliFace.auth) : undefined;
+      if (!cliAuth) {
+        errors.push({
+          code: "cli_auth_unknown",
+          detail: `cli '${cliFace.id}' referencia auth inexistente '${cliFace.auth}'`,
+        });
+      } else if (cliAuth.kind !== "oauth2" && cliAuth.kind !== "secret") {
+        errors.push({
+          code: "cli_auth_kind_unsupported",
+          detail: `cli '${cliFace.id}' exige auth kind=oauth2 o secret (recibido: '${cliAuth.kind}')`,
+        });
+      } else if (
+        cliAuth.kind === "oauth2" &&
+        (typeof cliAuth.provider !== "string" || cliAuth.provider.trim().length === 0)
+      ) {
+        errors.push({
+          code: "cli_auth_provider_required",
+          detail: `cli '${cliFace.id}' con auth kind=oauth2 exige auth.provider no vacío`,
+        });
+      }
+
+      const bins = Array.isArray(cliFace.binaries) ? cliFace.binaries : [];
+      if (bins.length === 0) {
+        errors.push({
+          code: "cli_binaries_required",
+          detail: `cli '${cliFace.id}' exige al menos un binario en binaries[]`,
+        });
+      }
+
+      for (const bin of bins) {
+        if (!bin || typeof bin !== "object" || Array.isArray(bin)) continue;
+        if (bin.name) {
+          if (cliBinaryNames.has(bin.name)) {
+            errors.push({
+              code: "cli_binary_name_duplicate",
+              detail: `cli binary.name duplicado en la extensión: '${bin.name}'`,
+            });
+          }
+          cliBinaryNames.add(bin.name);
+        }
+
+        if (bin.npm && bin.artifact) {
+          errors.push({
+            code: "cli_binary_source_ambiguous",
+            detail: `cli '${cliFace.id}' binary '${bin.name}' no puede declarar npm y artifact a la vez`,
+          });
+        }
+
+        if (bin.npm) {
+          if (typeof bin.npm.package !== "string" || !CLI_NPM_PACKAGE_RE.test(bin.npm.package)) {
+            errors.push({
+              code: "cli_npm_package_invalid",
+              detail: `cli '${cliFace.id}' binary '${bin.name}' tiene npm.package inválido`,
+            });
+          }
+          if (typeof bin.npm.version !== "string" || !CLI_NPM_EXACT_VERSION_RE.test(bin.npm.version)) {
+            errors.push({
+              code: "cli_npm_version_invalid",
+              detail: `cli '${cliFace.id}' binary '${bin.name}' exige npm.version exacta fija (sin rangos ni dist-tags): '${bin.npm.version}'`,
+            });
+          }
+          if (
+            bin.npm.integrity !== undefined &&
+            (typeof bin.npm.integrity !== "string" || !CLI_NPM_INTEGRITY_RE.test(bin.npm.integrity))
+          ) {
+            errors.push({
+              code: "cli_npm_integrity_invalid",
+              detail: `cli '${cliFace.id}' binary '${bin.name}' exige npm.integrity SRI sha512 válido`,
+            });
+          }
+        }
+
+        if (bin.artifact && !artifactIds.has(bin.artifact)) {
+          errors.push({
+            code: "cli_artifact_unknown",
+            detail: `cli '${cliFace.id}' binary '${bin.name}' referencia artifact inexistente '${bin.artifact}'`,
+          });
+        }
+
+        if (bin.artifact_bin !== undefined) {
+          const invalidArtifactBin =
+            typeof bin.artifact_bin !== "string" ||
+            bin.artifact_bin.length === 0 ||
+            bin.artifact_bin.startsWith("/") ||
+            bin.artifact_bin.includes("\\") ||
+            bin.artifact_bin.includes("..");
+          if (invalidArtifactBin) {
+            errors.push({
+              code: "cli_artifact_bin_invalid",
+              detail: `cli '${cliFace.id}' binary '${bin.name}' tiene artifact_bin inválido (prohibido '..', '\\\\' o '/' inicial)`,
+            });
+          }
+          if (!bin.artifact) {
+            errors.push({
+              code: "cli_artifact_bin_requires_artifact",
+              detail: `cli '${cliFace.id}' binary '${bin.name}' declara artifact_bin sin artifact`,
+            });
+          }
+        }
+      }
+
+      const broker = cliFace.broker;
+      if (!broker || typeof broker !== "object" || Array.isArray(broker)) {
+        errors.push({
+          code: "cli_broker_required",
+          detail: `cli '${cliFace.id}' exige objeto broker`,
+        });
+        continue;
+      }
+
+      if (targetsInferencePath(broker.upstream_base_url)) {
+        errors.push({
+          code: "ai_execution_forbidden",
+          detail: `cli '${cliFace.id}' no puede apuntar a /v1/credits/inference`,
+        });
+      }
+
+      const brokerHost = extractHttpsBaseUrlHost(broker.upstream_base_url);
+      if (!brokerHost) {
+        errors.push({
+          code: "cli_broker_url_invalid",
+          detail: `cli '${cliFace.id}' broker.upstream_base_url debe ser HTTPS estándar sin userinfo, query, fragment ni puerto no estándar`,
+        });
+      } else {
+        validateDeclaredHost(brokerHost, `cli:${cliFace.id}`);
+        if (!permHosts.has(brokerHost)) {
+          errors.push({
+            code: "host_not_in_permissions",
+            detail: `host '${brokerHost}' de cli '${cliFace.id}' debe estar en permissions.hosts`,
+          });
+        }
+      }
+
+      for (const [envField, envVal] of [
+        ["base_url_env", broker.base_url_env],
+        ["token_env", broker.token_env],
+        ["account_discovery.env", broker.account_discovery?.env],
+      ]) {
+        if (typeof envVal === "string" && FORBIDDEN_CLI_ENV_SET.has(envVal)) {
+          errors.push({
+            code: "cli_forbidden_env_var",
+            detail: `cli '${cliFace.id}' ${envField} no puede usar la variable de entorno reservada '${envVal}'`,
+          });
+        }
+      }
+
+      for (const [listField, listVal] of [
+        ["strip_env", broker.strip_env],
+        ["isolated_config_env", broker.isolated_config_env],
+      ]) {
+        for (const envVal of listVal ?? []) {
+          if (typeof envVal === "string" && FORBIDDEN_CLI_ENV_SET.has(envVal)) {
+            errors.push({
+              code: "cli_forbidden_env_var",
+              detail: `cli '${cliFace.id}' ${listField} no puede incluir la variable de entorno reservada '${envVal}'`,
+            });
+          }
+        }
+      }
+
+      if (broker.auth_prefix !== undefined) {
+        if (typeof broker.auth_prefix !== "string" || !CLI_AUTH_PREFIX_RE.test(broker.auth_prefix)) {
+          errors.push({
+            code: "cli_auth_prefix_invalid",
+            detail: `cli '${cliFace.id}' broker.auth_prefix solo admite ASCII imprimible (0x20-0x7E) de hasta 32 caracteres sin controles ni CRLF`,
+          });
+        }
+      }
+
+      if (
+        typeof broker.base_url_env === "string" &&
+        typeof broker.token_env === "string" &&
+        broker.base_url_env === broker.token_env
+      ) {
+        errors.push({
+          code: "cli_env_var_collision",
+          detail: `cli '${cliFace.id}' base_url_env y token_env no pueden coincidir ('${broker.base_url_env}')`,
+        });
+      }
+
+      for (const pat of broker.denied_path_patterns ?? []) {
+        validateBrokerRegex(pat, `cli '${cliFace.id}' denied_path_patterns`, errors);
+      }
+
+      for (const rule of broker.confirm_destructive ?? []) {
+        validateBrokerRegex(rule?.path_pattern, `cli '${cliFace.id}' confirm_destructive.path_pattern`, errors);
+      }
+    }
+  }
+
   // Connections face
   for (const conn of manifest.connections ?? []) {
     if (conn.auth && !authIds.has(conn.auth)) {
@@ -286,10 +721,40 @@ export function validateExtensionManifest(manifest) {
     }
     serverMap.set(srv.id, srv);
 
-    if (!authIds.has(srv.auth)) {
+    if (typeof srv.auth === "string") {
+      if (!authIds.has(srv.auth)) {
+        errors.push({
+          code: "server_auth_unknown",
+          detail: `server '${srv.id}' referencia auth inexistente '${srv.auth}'`,
+        });
+      }
+    } else if (Array.isArray(srv.auth)) {
+      if (srv.auth.length === 0) {
+        errors.push({
+          code: "server_auth_empty",
+          detail: `server '${srv.id}' exige al menos un id en auth[]`,
+        });
+      }
+      const seenAuth = new Set();
+      for (const authId of srv.auth) {
+        if (typeof authId !== "string" || !authIds.has(authId)) {
+          errors.push({
+            code: "server_auth_unknown",
+            detail: `server '${srv.id}' referencia auth inexistente '${authId}'`,
+          });
+        } else if (seenAuth.has(authId)) {
+          errors.push({
+            code: "server_auth_duplicate",
+            detail: `server '${srv.id}' repite auth '${authId}'`,
+          });
+        } else {
+          seenAuth.add(authId);
+        }
+      }
+    } else {
       errors.push({
         code: "server_auth_unknown",
-        detail: `server '${srv.id}' referencia auth inexistente '${srv.auth}'`,
+        detail: `server '${srv.id}' referencia auth inválida '${srv.auth}'`,
       });
     }
 
@@ -312,6 +777,34 @@ export function validateExtensionManifest(manifest) {
         code: "remote_mcp_url_required",
         detail: `server '${srv.id}' con runtime=remote_mcp exige remote_url`,
       });
+    }
+
+    if (srv.runtime === "local_stdio") {
+      if (!srv.artifact) {
+        errors.push({
+          code: "local_stdio_artifact_required",
+          detail: `server '${srv.id}' con runtime=local_stdio exige artifact declarado en artifacts[]`,
+        });
+      }
+      if (!Array.isArray(srv.command) || srv.command.length === 0) {
+        errors.push({
+          code: "local_stdio_command_required",
+          detail: `server '${srv.id}' con runtime=local_stdio exige command no vacío`,
+        });
+      } else {
+        for (const arg of srv.command) {
+          if (typeof arg !== "string") continue;
+          for (const match of arg.matchAll(/\{artifact:([^}]+)\}/g)) {
+            const refId = match[1];
+            if (!artifactIds.has(refId)) {
+              errors.push({
+                code: "server_artifact_unknown",
+                detail: `server '${srv.id}' referencia '{artifact:${refId}}' no declarado en artifacts[]`,
+              });
+            }
+          }
+        }
+      }
     }
 
     for (const urlField of ["base_url", "remote_url"]) {
@@ -410,6 +903,85 @@ export function validateExtensionManifest(manifest) {
               code: "host_not_in_permissions",
               detail: `host '${host}' en tool '${tool.name}' debe estar en permissions.hosts`,
             });
+          }
+        }
+      }
+    }
+
+    if (tool.context_bindings !== undefined) {
+      if (!Array.isArray(tool.context_bindings)) {
+        errors.push({
+          code: "tool_context_bindings_invalid",
+          detail: `tool '${tool.name}' context_bindings debe ser un arreglo de rutas`,
+        });
+      } else {
+        if (srv && !CONTEXT_BINDINGS_ALLOWED_RUNTIMES.has(srv.runtime)) {
+          errors.push({
+            code: "tool_context_bindings_runtime_forbidden",
+            detail: `tool '${tool.name}' solo puede declarar context_bindings en servidores worker o service (runtime: '${srv.runtime}')`,
+          });
+        }
+
+        const seenBindings = new Set();
+        let prevPath = null;
+        let reportedUnsorted = false;
+
+        for (const path of tool.context_bindings) {
+          if (typeof path !== "string") {
+            errors.push({
+              code: "tool_context_bindings_invalid",
+              detail: `tool '${tool.name}' contiene una ruta no textual en context_bindings`,
+            });
+            continue;
+          }
+          if (seenBindings.has(path)) {
+            errors.push({
+              code: "tool_context_bindings_not_unique",
+              detail: `tool '${tool.name}' repite '${path}' en context_bindings`,
+            });
+          } else {
+            seenBindings.add(path);
+          }
+          if (prevPath !== null && prevPath > path && !reportedUnsorted) {
+            reportedUnsorted = true;
+            errors.push({
+              code: "tool_context_bindings_unsorted",
+              detail: `tool '${tool.name}' debe ordenar context_bindings lexicográficamente`,
+            });
+          }
+          prevPath = path;
+
+          const entry = CONTEXT_PATH_MAP.get(path);
+          if (!entry) {
+            errors.push({
+              code: "tool_context_binding_unknown",
+              detail: `tool '${tool.name}' declara ruta context_bindings fuera del registro context-paths.v1: '${path}'`,
+            });
+          } else if (typeof tool.class === "string" && !entry.allowed_classes.includes(tool.class)) {
+            errors.push({
+              code: "tool_context_binding_class_forbidden",
+              detail: `tool '${tool.name}' (class=${tool.class}) no puede vincular '${path}'`,
+            });
+          }
+        }
+
+        if (tool.context_bindings.length > 0) {
+          const forbiddenInputKeys = new Set(["context"]);
+          for (const path of seenBindings) {
+            const underscored = path.replace(/\./g, "_");
+            forbiddenInputKeys.add(path);
+            forbiddenInputKeys.add(`context.${path}`);
+            forbiddenInputKeys.add(underscored);
+            forbiddenInputKeys.add(`danil_${underscored}`);
+          }
+          for (const inputKey of collectInputSchemaKeys(tool.input_schema)) {
+            const lower = inputKey.toLowerCase();
+            if (lower.startsWith("context.") || forbiddenInputKeys.has(lower)) {
+              errors.push({
+                code: "tool_context_binding_in_input_schema",
+                detail: `tool '${tool.name}' no puede exponer '${inputKey}' en input_schema porque proviene de context_bindings`,
+              });
+            }
           }
         }
       }
@@ -783,6 +1355,15 @@ export function validateExtensionManifest(manifest) {
       errors.push({
         code: "agent_connector_destructive_forbidden",
         detail: `tool destructiva '${toolName}' no entra en agent_connector sin reviewed_destructive_tools`,
+      });
+    }
+    if (
+      (tool.axes?.effect === "payment" && tool.class !== "payment") ||
+      (tool.class === "payment" && tool.axes?.effect !== "payment")
+    ) {
+      errors.push({
+        code: "agent_connector_payment_class_mismatch",
+        detail: `tool de pago '${toolName}' en agent_connector exige class='payment' y axes.effect='payment' (los topes max_amount y currency se fijan en el grant)`,
       });
     }
   }

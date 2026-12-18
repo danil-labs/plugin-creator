@@ -63,6 +63,7 @@ jobs:
           sparse-checkout: |
             platform/extension-manifest-v1
             platform/base-danil-v1
+            platform/connectors-v1/registry
 
       - name: Detect upstream misalignment against danil-contracts
         if: ${{ env.DANIL_CONTRACTS_READ_TOKEN != '' }}

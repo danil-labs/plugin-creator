@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Verifies alignment between this public mirror and the normative source in
-// danil-labs/danil-contracts (platform/extension-manifest-v1 and platform/base-danil-v1).
+// danil-labs/danil-contracts (platform/extension-manifest-v1, platform/base-danil-v1,
+// and platform/connectors-v1/registry/context-paths.v1.json).
 //
 // Modes:
 //   1. Default (no --contracts-dir): verifies every mirrored file's SHA-256 against
@@ -43,6 +44,10 @@ export const MIRRORED_FILES = [
     upstream: "platform/extension-manifest-v1/lib/schema-subset.mjs",
   },
   {
+    local: "src/platform/connectors-v1/registry/context-paths.v1.json",
+    upstream: "platform/connectors-v1/registry/context-paths.v1.json",
+  },
+  {
     local: "conformance/vectors/axes-v1.json",
     upstream: "platform/base-danil-v1/vectors/axes-v1.json",
   },
@@ -53,6 +58,14 @@ export const MIRRORED_FILES = [
   {
     local: "conformance/examples/ai.danil.inventory.json",
     upstream: "platform/extension-manifest-v1/examples/ai.danil.inventory.json",
+  },
+  {
+    local: "conformance/examples/ai.danil.messaging.json",
+    upstream: "platform/extension-manifest-v1/examples/ai.danil.messaging.json",
+  },
+  {
+    local: "conformance/examples/ai.danil.stripe.json",
+    upstream: "platform/extension-manifest-v1/examples/ai.danil.stripe.json",
   },
   {
     local: "conformance/examples/com.google.calendar.json",

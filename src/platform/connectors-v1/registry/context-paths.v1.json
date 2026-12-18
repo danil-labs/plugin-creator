@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "description": "Registro normativo único de rutas vinculables `{context.<ruta>}` para operaciones custom-http del Hub de Conectores MCP (propuesta 2026-12-09 §§ 3.1–3.5 y decisión Opción B de 2026-12-10). Fuente única que vendoriza @danil/connector-sdk. Los cambios sensibles al guardar (crear o ampliar `context_bindings`, cambiar `class`, destino o `allowed_hosts`) se aceptan desde cualquier portador humano en `human_carriers`; `interactive_carriers` ya no restringe el guardado y aplica exclusivamente en `:test` (`context` editable y `confirm_side_effects` en consola web/Desk).",
+  "trust_classes": ["server", "provider", "end_user"],
+  "locations": ["path", "query", "header", "body"],
+  "classes": ["read", "write", "payment", "destructive"],
+  "human_carriers": ["web_cookie", "desk_bearer", "harness_bff", "mcp_oauth", "machine_person"],
+  "interactive_carriers": ["web_cookie", "desk_bearer"],
+  "interactive_carriers_scope": "test_console_only",
+  "write_bound_turn_cap": 3,
+  "channel_address_patterns": {
+    "whatsapp": "^(?:\\+[1-9][0-9]{6,14}|bsuid:[A-Za-z0-9._-]{1,128})$",
+    "sms": "^\\+[1-9][0-9]{6,14}$",
+    "instagram": "^[0-9]{5,64}$",
+    "messenger": "^[0-9]{5,64}$",
+    "telegram": "^-?[0-9]{1,32}$"
+  },
+  "test_fixture": {
+    "contact": {
+      "id": "ct_test_00000001",
+      "endpoint_id": "ce_test_00000001",
+      "channel_type": "whatsapp",
+      "address": "+12025550123",
+      "phone_e164": "+12025550123",
+      "display_name": "Contacto de prueba Danil",
+      "handle": null
+    },
+    "conversation": {
+      "id": "cnv_test_00000001"
+    },
+    "channel": {
+      "id": "ch_test_00000001"
+    },
+    "message": {
+      "id": "msg_test_00000001"
+    }
+  },
+  "paths": [
+    {
+      "path": "channel.id",
+      "type": "string",
+      "nullable": false,
+      "trust": "server",
+      "required_when_bound": true,
+      "allowed_locations": ["path", "query", "header", "body"],
+      "allowed_classes": ["read", "write", "payment", "destructive"],
+      "pattern": "^ch_[A-Za-z0-9_-]{1,64}$",
+      "description": "Identificador público del canal de mensajería (`ch_…`)."
+    },
+    {
+      "path": "contact.address",
+      "type": "string",
+      "nullable": true,
+      "trust": "provider",
+      "required_when_bound": true,
+      "allowed_locations": ["path", "query", "header", "body"],
+      "allowed_classes": ["read", "write", "payment", "destructive"],
+      "pattern": "^(?:\\+[1-9][0-9]{6,14}|bsuid:[A-Za-z0-9._-]{1,128}|-?[0-9]{1,64})$",
+      "description": "Dirección del endpoint por el que llegó el mensaje disparador (E.164 o `bsuid:…` en WhatsApp, E.164 en SMS, IGSID en Instagram, PSID en Messenger, id numérico en Telegram). Obligación del productor (E4): si la dirección cruda no cumple el patrón de su canal, emitir `address: null` y `phone_e164: null`. Si es `null` al invocarse vinculada, falla cerrada con 422 `connector_context_unavailable`."
+    },
+    {
+      "path": "contact.channel_type",
+      "type": "string",
+      "nullable": false,
+      "trust": "server",
+      "required_when_bound": true,
+      "allowed_locations": ["path", "query", "header", "body"],
+      "allowed_classes": ["read", "write", "payment", "destructive"],
+      "enum": ["whatsapp", "instagram", "messenger", "telegram", "sms"],
+      "description": "Tipo de canal del mensaje disparador (`web` queda fuera de alcance)."
+    },
+    {
+      "path": "contact.display_name",
+      "type": "string",
+      "nullable": true,
+      "trust": "end_user",
+      "required_when_bound": false,
+      "allowed_locations": ["body"],
+      "allowed_classes": ["write", "payment", "destructive"],
+      "max_length": 128,
+      "nfc_required": true,
+      "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]{1,128}$",
+      "description": "Nombre de perfil del usuario final (NFC, ≤128, sin control ni bidi). No sirve como llave de búsqueda; solo en `body_template` y en clases distintas de `read`. Si es `null`, se omite."
+    },
+    {
+      "path": "contact.endpoint_id",
+      "type": "string",
+      "nullable": true,
+      "trust": "server",
+      "required_when_bound": true,
+      "allowed_locations": ["path", "query", "header", "body"],
+      "allowed_classes": ["read", "write", "payment", "destructive"],
+      "pattern": "^ce_[A-Za-z0-9_-]{1,64}$",
+      "description": "Identificador público del endpoint por el que llegó el mensaje disparador (`ce_…`). Si es `null`, la invocación falla cerrada con 422 `connector_context_unavailable`."
+    },
+    {
+      "path": "contact.handle",
+      "type": "string",
+      "nullable": true,
+      "trust": "end_user",
+      "required_when_bound": false,
+      "allowed_locations": ["body"],
+      "allowed_classes": ["write", "payment", "destructive"],
+      "max_length": 128,
+      "nfc_required": true,
+      "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]{1,128}$",
+      "description": "Alias/handle del usuario final (NFC, ≤128, sin control ni bidi). No sirve como llave de búsqueda; solo en `body_template` y en clases distintas de `read`. Si es `null`, se omite."
+    },
+    {
+      "path": "contact.id",
+      "type": "string",
+      "nullable": false,
+      "trust": "server",
+      "required_when_bound": true,
+      "allowed_locations": ["path", "query", "header", "body"],
+      "allowed_classes": ["read", "write", "payment", "destructive"],
+      "pattern": "^ct_[A-Za-z0-9_-]{1,64}$",
+      "description": "Identificador público del contacto en Danil (`ct_…`)."
+    },
+    {
+      "path": "contact.phone_e164",
+      "type": "string",
+      "nullable": true,
+      "trust": "provider",
+      "required_when_bound": true,
+      "allowed_locations": ["path", "query", "header", "body"],
+      "allowed_classes": ["read", "write", "payment", "destructive"],
+      "pattern": "^\\+[1-9][0-9]{6,14}$",
+      "description": "Teléfono en formato E.164 derivado por `agents` solo en WhatsApp/SMS cuando `address` cumple `^\\+[1-9][0-9]{6,14}$`; debe ser `null` o exactamente igual a `contact.address` (obligación del productor E4). En BSUID, Instagram, Messenger, Telegram o dirección malformada vale `null`. Si es `null` y está vinculada, la tool no aplica (422 `connector_context_unavailable`)."
+    },
+    {
+      "path": "conversation.id",
+      "type": "string",
+      "nullable": false,
+      "trust": "server",
+      "required_when_bound": true,
+      "allowed_locations": ["path", "query", "header", "body"],
+      "allowed_classes": ["read", "write", "payment", "destructive"],
+      "pattern": "^cnv_[A-Za-z0-9_-]{1,64}$",
+      "description": "Identificador público de la conversación activa (`cnv_…`). Debe coincidir con `correlation_ref` cuando se envía `context`."
+    },
+    {
+      "path": "message.id",
+      "type": "string",
+      "nullable": false,
+      "trust": "server",
+      "required_when_bound": true,
+      "allowed_locations": ["path", "query", "header", "body"],
+      "allowed_classes": ["read", "write", "payment", "destructive"],
+      "pattern": "^msg_[A-Za-z0-9_-]{1,64}$",
+      "description": "Identificador público del mensaje disparador del turno (`msg_…`)."
+    }
+  ]
+}
