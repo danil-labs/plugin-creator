@@ -8,6 +8,8 @@ import { validate, validateRef } from "./platform/extension-manifest-v1/lib/sche
 import {
   validateExtensionManifest,
   isSupportedManifestVersion,
+  deriveGenericApiCallClass,
+  classifyRemoteMcpTool,
 } from "./platform/extension-manifest-v1/contract.mjs";
 import { validateToolAxes, deriveRunsIn } from "./platform/base-danil-v1/contract.mjs";
 
@@ -38,6 +40,8 @@ export {
   validateRef,
   validateExtensionManifest,
   isSupportedManifestVersion,
+  deriveGenericApiCallClass,
+  classifyRemoteMcpTool,
   validateToolAxes,
   deriveRunsIn,
   extensionSchemaUrl,

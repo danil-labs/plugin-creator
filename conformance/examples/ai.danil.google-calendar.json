@@ -1,0 +1,213 @@
+{
+  "manifest_version": 1,
+  "id": "ai.danil.google-calendar",
+  "slug": "google-calendar",
+  "version": "1.0.0",
+  "publisher": { "id": "danil", "tier": "first_party" },
+  "scope": "horizontal",
+  "install_scope": "organization",
+  "removable": true,
+  "default_installed": false,
+  "plan_minimum": "pro",
+  "display": {
+    "name": { "es": "Google Calendar", "en": "Google Calendar" },
+    "summary": {
+      "es": "Consulta disponibilidad, lista eventos y agenda citas en Google Calendar mediante la cuenta de Google conectada.",
+      "en": "Check availability, list events and schedule appointments in Google Calendar using your connected Google account."
+    },
+    "icon": "calendar"
+  },
+  "base": { "axes_version": 1 },
+  "auth": [
+    {
+      "id": "google",
+      "kind": "oauth2",
+      "provider": "google",
+      "scopes": [
+        "openid",
+        "email",
+        "https://www.googleapis.com/auth/calendar.events",
+        "https://www.googleapis.com/auth/calendar.freebusy"
+      ]
+    }
+  ],
+  "servers": [
+    {
+      "id": "google_calendar_api",
+      "runtime": "http_template",
+      "auth": "google",
+      "base_url": "https://www.googleapis.com"
+    }
+  ],
+  "tools": [
+    {
+      "name": "find_free_slots",
+      "server": "google_calendar_api",
+      "class": "read",
+      "idempotent": true,
+      "http_template": {
+        "method": "POST",
+        "base_url": "https://www.googleapis.com",
+        "path_template": "/calendar/v3/freeBusy",
+        "auth_mode": "connection",
+        "body_template": {
+          "timeMin": "{time_min}",
+          "timeMax": "{time_max}",
+          "timeZone": "{time_zone}",
+          "items": [
+            { "id": "primary" }
+          ]
+        }
+      },
+      "axes": {
+        "actor": ["person", "task_agent", "channel_agent"],
+        "effect": "read",
+        "data": ["contacts_personal", "org"],
+        "data_at": "third_party",
+        "purpose": "ai.danil.google-calendar:find_free_slots"
+      },
+      "description": "Consulta disponibilidad y bloques ocupados en el calendario principal (primary) de Google Calendar.",
+      "input_schema": {
+        "type": "object",
+        "required": ["time_min", "time_max"],
+        "properties": {
+          "time_min": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "time_max": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "time_zone": { "type": "string", "minLength": 1, "maxLength": 64 }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_events",
+      "server": "google_calendar_api",
+      "class": "read",
+      "idempotent": true,
+      "http_template": {
+        "method": "GET",
+        "base_url": "https://www.googleapis.com",
+        "path_template": "/calendar/v3/calendars/{calendar_id}/events",
+        "auth_mode": "connection",
+        "query_template": {
+          "timeMin": "{time_min}",
+          "timeMax": "{time_max}",
+          "maxResults": "{max_results}",
+          "singleEvents": "{single_events}",
+          "orderBy": "{order_by}",
+          "q": "{q}"
+        }
+      },
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "read",
+        "data": ["contacts_personal", "org"],
+        "data_at": "third_party",
+        "purpose": "ai.danil.google-calendar:list_events"
+      },
+      "description": "Lista eventos de un calendario de Google Calendar en un rango de fechas.",
+      "input_schema": {
+        "type": "object",
+        "required": ["calendar_id"],
+        "properties": {
+          "calendar_id": { "type": "string", "minLength": 1, "maxLength": 256 },
+          "time_min": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "time_max": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "max_results": { "type": "integer", "minimum": 1, "maximum": 250 },
+          "single_events": { "type": "boolean" },
+          "order_by": { "type": "string", "enum": ["startTime", "updated"] },
+          "q": { "type": "string", "minLength": 1, "maxLength": 200 }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_event",
+      "server": "google_calendar_api",
+      "class": "write",
+      "idempotent": false,
+      "http_template": {
+        "method": "POST",
+        "base_url": "https://www.googleapis.com",
+        "path_template": "/calendar/v3/calendars/primary/events",
+        "auth_mode": "connection",
+        "body_template": {
+          "summary": "{summary}",
+          "description": "{description}",
+          "location": "{location}",
+          "start": { "dateTime": "{start_date_time}", "timeZone": "{time_zone}" },
+          "end": { "dateTime": "{end_date_time}", "timeZone": "{time_zone}" },
+          "attendees": "{attendees}"
+        }
+      },
+      "axes": {
+        "actor": ["person", "task_agent", "channel_agent"],
+        "effect": "write",
+        "data": ["contacts_personal", "org"],
+        "data_at": "third_party",
+        "purpose": "ai.danil.google-calendar:create_event"
+      },
+      "description": "Crea un evento o cita en el calendario principal (primary) de Google Calendar.",
+      "input_schema": {
+        "type": "object",
+        "required": ["summary", "start_date_time", "end_date_time"],
+        "properties": {
+          "summary": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "description": { "type": "string", "maxLength": 2000 },
+          "location": { "type": "string", "maxLength": 256 },
+          "start_date_time": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "end_date_time": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "time_zone": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "attendees": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "required": ["email"],
+              "properties": {
+                "email": { "type": "string", "minLength": 3, "maxLength": 254 }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "agent_connector": {
+    "tools": ["find_free_slots", "create_event"],
+    "descriptions": {
+      "find_free_slots": "Consulta horarios disponibles en Google Calendar para ofrecer citas.",
+      "create_event": "Agenda una cita en Google Calendar."
+    },
+    "constraints": {
+      "max_calls_per_run": 4,
+      "end_user_fields_untrusted": true
+    }
+  },
+  "connections": [
+    {
+      "id": "google_account",
+      "kind": "oauth_account",
+      "title": { "es": "Cuenta de Google", "en": "Google account" },
+      "auth": "google",
+      "providers": ["google"]
+    }
+  ],
+  "events": [
+    {
+      "type": "ai.danil.extensions.google-calendar.event.changed.v1",
+      "description": "Aviso de cambio en un evento de Google Calendar (solo identificadores, sin contenido)."
+    }
+  ],
+  "ui": {
+    "screens": [],
+    "chat": []
+  },
+  "permissions": {
+    "hosts": ["www.googleapis.com"],
+    "danil_scopes": [],
+    "data": ["contacts_personal", "org"],
+    "effects": ["read", "write"]
+  }
+}

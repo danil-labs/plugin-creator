@@ -56,6 +56,26 @@ export const MIRRORED_FILES = [
     upstream: "platform/extension-manifest-v1/vectors/manifests-v1.json",
   },
   {
+    local: "conformance/examples/ai.danil.cloudflare.json",
+    upstream: "platform/extension-manifest-v1/examples/ai.danil.cloudflare.json",
+  },
+  {
+    local: "conformance/examples/ai.danil.github.json",
+    upstream: "platform/extension-manifest-v1/examples/ai.danil.github.json",
+  },
+  {
+    local: "conformance/examples/ai.danil.gmail.json",
+    upstream: "platform/extension-manifest-v1/examples/ai.danil.gmail.json",
+  },
+  {
+    local: "conformance/examples/ai.danil.google-calendar.json",
+    upstream: "platform/extension-manifest-v1/examples/ai.danil.google-calendar.json",
+  },
+  {
+    local: "conformance/examples/ai.danil.google-drive.json",
+    upstream: "platform/extension-manifest-v1/examples/ai.danil.google-drive.json",
+  },
+  {
     local: "conformance/examples/ai.danil.inventory.json",
     upstream: "platform/extension-manifest-v1/examples/ai.danil.inventory.json",
   },

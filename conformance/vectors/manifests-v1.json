@@ -17,6 +17,18 @@
             "runtime": "worker",
             "worker_name": "danil-connector-stripe",
             "auth": "stripe_app"
+          },
+          {
+            "id": "stripe_mcp",
+            "runtime": "remote_mcp",
+            "auth": "stripe_app",
+            "remote_url": "https://mcp.stripe.com"
+          },
+          {
+            "id": "stripe_api",
+            "runtime": "http_template",
+            "auth": "stripe_app",
+            "base_url": "https://api.stripe.com"
           }
         ]
       }
@@ -76,6 +88,275 @@
           {
             "type": "ai.danil.extensions.stripe.payment.succeeded.v1",
             "description": "Pago confirmado en la cuenta de Stripe de la organización."
+          }
+        ]
+      }
+    },
+    {
+      "name": "google_calendar_first_party_valid",
+      "base_example": "ai.danil.google-calendar.json",
+      "patch": {}
+    },
+    {
+      "name": "google_drive_first_party_valid",
+      "base_example": "ai.danil.google-drive.json",
+      "patch": {}
+    },
+    {
+      "name": "google_gmail_first_party_valid",
+      "base_example": "ai.danil.gmail.json",
+      "patch": {}
+    },
+    {
+      "name": "google_calendar_config_calendar_id_valid",
+      "base_example": "ai.danil.google-calendar.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "find_free_slots",
+            "server": "google_calendar_api",
+            "class": "read",
+            "idempotent": true,
+            "http_template": {
+              "method": "POST",
+              "base_url": "https://www.googleapis.com",
+              "path_template": "/calendar/v3/freeBusy",
+              "auth_mode": "connection",
+              "body_template": {
+                "timeMin": "{time_min}",
+                "timeMax": "{time_max}",
+                "items": [{ "id": "{config.calendar_id}" }]
+              }
+            },
+            "axes": {
+              "actor": ["person", "task_agent", "channel_agent"],
+              "effect": "read",
+              "data": ["contacts_personal", "org"],
+              "data_at": "third_party",
+              "purpose": "ai.danil.google-calendar:find_free_slots"
+            },
+            "description": "Consulta disponibilidad usando config.calendar_id sin exponerlo en input_schema.",
+            "input_schema": {
+              "type": "object",
+              "required": ["time_min", "time_max"],
+              "properties": {
+                "time_min": { "type": "string" },
+                "time_max": { "type": "string" }
+              },
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "create_event",
+            "server": "google_calendar_api",
+            "class": "write",
+            "idempotent": false,
+            "http_template": {
+              "method": "POST",
+              "base_url": "https://www.googleapis.com",
+              "path_template": "/calendar/v3/calendars/{config.calendar_id}/events",
+              "auth_mode": "connection",
+              "body_template": { "summary": "{summary}" }
+            },
+            "axes": {
+              "actor": ["person", "task_agent", "channel_agent"],
+              "effect": "write",
+              "data": ["contacts_personal", "org"],
+              "data_at": "third_party",
+              "purpose": "ai.danil.google-calendar:create_event"
+            },
+            "description": "Crea evento usando config.calendar_id sin exponerlo en input_schema.",
+            "input_schema": {
+              "type": "object",
+              "required": ["summary"],
+              "properties": { "summary": { "type": "string" } },
+              "additionalProperties": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "verified_cli_none_artifact_and_license_valid",
+      "base_example": "com.google.calendar.json",
+      "patch": {
+        "license": {
+          "spdx": "Apache-2.0",
+          "source_url": "https://releases.acme.example/acmetool-1.0.0.tar.gz"
+        },
+        "auth": [
+          { "id": "google_oauth", "kind": "oauth2", "provider": "google-calendar" },
+          { "id": "none", "kind": "none" }
+        ],
+        "artifacts": [
+          {
+            "id": "acmetool",
+            "version": "1.0.0",
+            "targets": {
+              "x86_64-unknown-linux-gnu": {
+                "url": "https://calendar.mcp.example.com/releases/acmetool-1.0.0-linux-x64",
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              }
+            }
+          }
+        ],
+        "cli": [
+          {
+            "id": "acme_local_cli",
+            "auth": "none",
+            "binaries": [
+              { "name": "acmetool", "artifact": "acmetool", "artifact_bin": "acmetool" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "verified_cli_none_npm_with_integrity_valid",
+      "base_example": "com.google.calendar.json",
+      "patch": {
+        "auth": [
+          { "id": "google_oauth", "kind": "oauth2", "provider": "google-calendar" },
+          { "id": "none", "kind": "none" }
+        ],
+        "cli": [
+          {
+            "id": "ical_tool",
+            "auth": "none",
+            "binaries": [
+              {
+                "name": "ical-fmt",
+                "npm": {
+                  "package": "ical-fmt",
+                  "version": "1.2.3",
+                  "integrity": "sha512-dqkn9gfTwHyv5e+H2QgCWJu4/LmY4YSQWPJkAOXqbpinOWr5fknltH9xJt6/FidaV32DtgK7yR0J6dlMQFI0KQ=="
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "cloudflare_generic_http_api_first_party_valid",
+      "base_example": "ai.danil.cloudflare.json",
+      "patch": {}
+    },
+    {
+      "name": "verified_generic_http_api_read_write_and_delete_valid",
+      "base_example": "com.google.calendar.json",
+      "patch": {
+        "servers": [
+          {
+            "id": "calendar_mcp",
+            "runtime": "remote_mcp",
+            "auth": "google_oauth",
+            "remote_url": "https://calendar.mcp.example.com/mcp"
+          },
+          {
+            "id": "calendar_api",
+            "runtime": "http_template",
+            "auth": "google_oauth",
+            "base_url": "https://calendar.mcp.example.com"
+          }
+        ],
+        "permissions": {
+          "hosts": ["calendar.mcp.example.com"],
+          "danil_scopes": [],
+          "data": ["contacts_personal"],
+          "effects": ["read", "write", "destructive"]
+        },
+        "tools": [
+          {
+            "name": "list_events",
+            "server": "calendar_mcp",
+            "class": "read",
+            "idempotent": true,
+            "remote_tool": "list_events",
+            "axes": {
+              "actor": ["person", "task_agent", "channel_agent"],
+              "effect": "read",
+              "purpose": "com.google.calendar:list_events"
+            },
+            "description": "Lista eventos próximos en Google Calendar.",
+            "input_schema": { "type": "object", "properties": {}, "additionalProperties": false }
+          },
+          {
+            "name": "create_event",
+            "server": "calendar_mcp",
+            "class": "write",
+            "idempotent": false,
+            "remote_tool": "create_event",
+            "axes": {
+              "actor": ["person", "task_agent", "channel_agent"],
+              "effect": "write",
+              "purpose": "com.google.calendar:create_event"
+            },
+            "description": "Crea un evento en Google Calendar.",
+            "input_schema": { "type": "object", "properties": {}, "additionalProperties": false }
+          },
+          {
+            "name": "calendar_api_request",
+            "server": "calendar_api",
+            "class": "write",
+            "idempotent": false,
+            "http_template": {
+              "base_url": "https://calendar.mcp.example.com",
+              "allowed_methods": ["GET", "POST", "PUT", "PATCH"],
+              "path_prefix": "/v1.0/calendars/",
+              "denied_path_prefixes": ["/v1.0/calendars/admin"],
+              "denied_path_patterns": ["^/v1\\.0/calendars/[^/]+/acl(?:/|$)"],
+              "headers_template": { "Accept": "application/json" },
+              "auth_mode": "connection"
+            },
+            "axes": {
+              "actor": ["person", "task_agent"],
+              "effect": "write",
+              "data": ["contacts_personal"],
+              "data_at": "third_party",
+              "governance": "notify",
+              "purpose": "com.google.calendar:api_request"
+            },
+            "description": "Invoca endpoints de lectura y escritura acotados al prefijo /v1.0/calendars/.",
+            "input_schema": {
+              "type": "object",
+              "required": ["method", "path"],
+              "properties": {
+                "method": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH"] },
+                "path": { "type": "string", "minLength": 1 }
+              },
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "calendar_api_delete",
+            "server": "calendar_api",
+            "class": "destructive",
+            "idempotent": false,
+            "http_template": {
+              "base_url": "https://calendar.mcp.example.com",
+              "allowed_methods": ["DELETE"],
+              "path_prefix": "/v1.0/calendars/",
+              "denied_path_prefixes": ["/v1.0/calendars/primary"],
+              "auth_mode": "connection"
+            },
+            "axes": {
+              "actor": ["person", "task_agent"],
+              "effect": "destructive",
+              "data": ["contacts_personal"],
+              "data_at": "third_party",
+              "governance": "approval",
+              "purpose": "com.google.calendar:api_delete"
+            },
+            "description": "Elimina recursos de calendario bajo aprobación explícita.",
+            "input_schema": {
+              "type": "object",
+              "required": ["path"],
+              "properties": {
+                "path": { "type": "string", "minLength": 1 }
+              },
+              "additionalProperties": false
+            }
           }
         ]
       }
@@ -1669,6 +1950,1099 @@
         }
       },
       "expected_code": "agent_connector_payment_class_mismatch"
+    },
+    {
+      "name": "google_scope_mail_google_com_forbidden",
+      "base_example": "ai.danil.gmail.json",
+      "patch": {
+        "auth": [
+          {
+            "id": "google",
+            "kind": "oauth2",
+            "provider": "google",
+            "scopes": [
+              "openid",
+              "email",
+              "https://mail.google.com/"
+            ]
+          }
+        ]
+      },
+      "expected_code": "google_scope_not_allowed"
+    },
+    {
+      "name": "google_scope_drive_full_forbidden",
+      "base_example": "ai.danil.google-drive.json",
+      "patch": {
+        "auth": [
+          {
+            "id": "google",
+            "kind": "oauth2",
+            "provider": "google",
+            "scopes": [
+              "openid",
+              "email",
+              "https://www.googleapis.com/auth/drive"
+            ]
+          }
+        ]
+      },
+      "expected_code": "google_scope_not_allowed"
+    },
+    {
+      "name": "google_scope_drive_short_forbidden",
+      "base_example": "ai.danil.google-drive.json",
+      "patch": {
+        "auth": [
+          {
+            "id": "google",
+            "kind": "oauth2",
+            "provider": "google",
+            "scopes": [
+              "openid",
+              "email",
+              "drive"
+            ]
+          }
+        ]
+      },
+      "expected_code": "google_scope_not_allowed"
+    },
+    {
+      "name": "google_scope_gmail_readonly_forbidden",
+      "base_example": "ai.danil.gmail.json",
+      "patch": {
+        "auth": [
+          {
+            "id": "google",
+            "kind": "oauth2",
+            "provider": "google",
+            "scopes": [
+              "openid",
+              "email",
+              "https://www.googleapis.com/auth/gmail.readonly"
+            ]
+          }
+        ]
+      },
+      "expected_code": "google_scope_not_allowed"
+    },
+    {
+      "name": "google_foreign_host_forbidden",
+      "base_example": "ai.danil.google-calendar.json",
+      "patch": {
+        "permissions": {
+          "hosts": ["www.googleapis.com", "api.ejemplo.com"],
+          "danil_scopes": [],
+          "data": ["contacts_personal", "org"],
+          "effects": ["read", "write"]
+        }
+      },
+      "expected_code": "google_host_not_allowed"
+    },
+    {
+      "name": "google_gmail_send_message_in_agent_connector_forbidden",
+      "base_example": "ai.danil.gmail.json",
+      "patch": {
+        "agent_connector": {
+          "tools": ["send_message"],
+          "constraints": { "max_calls_per_run": 3, "end_user_fields_untrusted": true }
+        }
+      },
+      "expected_code": "agent_connector_actor_mismatch"
+    },
+    {
+      "name": "google_calendar_list_events_in_agent_connector_forbidden",
+      "base_example": "ai.danil.google-calendar.json",
+      "patch": {
+        "agent_connector": {
+          "tools": ["find_free_slots", "list_events", "create_event"],
+          "constraints": { "max_calls_per_run": 4, "end_user_fields_untrusted": true }
+        }
+      },
+      "expected_code": "agent_connector_actor_mismatch"
+    },
+    {
+      "name": "google_calendar_config_calendar_id_exposed_in_input_schema_forbidden",
+      "base_example": "ai.danil.google-calendar.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "find_free_slots",
+            "server": "google_calendar_api",
+            "class": "read",
+            "idempotent": true,
+            "http_template": {
+              "method": "POST",
+              "base_url": "https://www.googleapis.com",
+              "path_template": "/calendar/v3/freeBusy",
+              "auth_mode": "connection",
+              "body_template": {
+                "timeMin": "{time_min}",
+                "timeMax": "{time_max}",
+                "items": [{ "id": "{config.calendar_id}" }]
+              }
+            },
+            "axes": {
+              "actor": ["person", "task_agent", "channel_agent"],
+              "effect": "read",
+              "data": ["contacts_personal", "org"],
+              "data_at": "third_party",
+              "purpose": "ai.danil.google-calendar:find_free_slots"
+            },
+            "description": "Intenta exponer calendar_id en input_schema pese a usar config.calendar_id.",
+            "input_schema": {
+              "type": "object",
+              "required": ["calendar_id", "time_min", "time_max"],
+              "properties": {
+                "calendar_id": { "type": "string" },
+                "time_min": { "type": "string" },
+                "time_max": { "type": "string" }
+              },
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "create_event",
+            "server": "google_calendar_api",
+            "class": "write",
+            "idempotent": false,
+            "http_template": {
+              "method": "POST",
+              "base_url": "https://www.googleapis.com",
+              "path_template": "/calendar/v3/calendars/{config.calendar_id}/events",
+              "auth_mode": "connection",
+              "body_template": { "summary": "{summary}" }
+            },
+            "axes": {
+              "actor": ["person", "task_agent", "channel_agent"],
+              "effect": "write",
+              "data": ["contacts_personal", "org"],
+              "data_at": "third_party",
+              "purpose": "ai.danil.google-calendar:create_event"
+            },
+            "description": "Crea evento.",
+            "input_schema": {
+              "type": "object",
+              "required": ["summary"],
+              "properties": { "summary": { "type": "string" } },
+              "additionalProperties": false
+            }
+          }
+        ]
+      },
+      "expected_code": "tool_config_binding_in_input_schema"
+    },
+    {
+      "name": "cli_none_with_broker_rejected",
+      "base_example": "com.google.calendar.json",
+      "patch": {
+        "auth": [
+          { "id": "google_oauth", "kind": "oauth2", "provider": "google-calendar" },
+          { "id": "none", "kind": "none" }
+        ],
+        "artifacts": [
+          {
+            "id": "acmetool",
+            "version": "1.0.0",
+            "targets": {
+              "x86_64-unknown-linux-gnu": {
+                "url": "https://calendar.mcp.example.com/releases/acmetool-1.0.0-linux-x64",
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              }
+            }
+          }
+        ],
+        "cli": [
+          {
+            "id": "acme_local_cli",
+            "auth": "none",
+            "binaries": [
+              { "name": "acmetool", "artifact": "acmetool", "artifact_bin": "acmetool" }
+            ],
+            "broker": {
+              "upstream_base_url": "https://calendar.mcp.example.com/v1",
+              "base_url_env": "ACME_API_BASE_URL",
+              "token_env": "ACME_API_TOKEN"
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_broker_forbidden"
+    },
+    {
+      "name": "cli_oauth2_without_broker_rejected",
+      "base_example": "ai.danil.cloudflare.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "cloudflare_cli",
+            "auth": "cloudflare_oauth",
+            "binaries": [{ "name": "cf" }]
+          }
+        ]
+      },
+      "expected_code": "cli_broker_required"
+    },
+    {
+      "name": "cli_secret_without_broker_rejected",
+      "base_example": "ai.danil.cloudflare.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "cloudflare_cli",
+            "auth": "cloudflare_token",
+            "binaries": [{ "name": "cf" }]
+          }
+        ]
+      },
+      "expected_code": "cli_broker_required"
+    },
+    {
+      "name": "cli_none_organization_tier_rejected",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "auth": [
+          { "id": "erp_key", "kind": "secret", "slots": [{ "name": "api_key", "inject": { "as": "bearer", "name": "Authorization" } }] },
+          { "id": "none", "kind": "none" }
+        ],
+        "artifacts": [
+          {
+            "id": "erp_bin",
+            "version": "1.0.0",
+            "targets": {
+              "x86_64-unknown-linux-gnu": {
+                "url": "https://erp.ejemplo.com/releases/erpctl",
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              }
+            }
+          }
+        ],
+        "cli": [
+          {
+            "id": "erp_cli",
+            "auth": "none",
+            "binaries": [
+              { "name": "erpctl", "artifact": "erp_bin", "artifact_bin": "erpctl" }
+            ]
+          }
+        ]
+      },
+      "expected_code": "organization_cli_forbidden"
+    },
+    {
+      "name": "cli_none_binary_without_artifact_rejected",
+      "base_example": "com.google.calendar.json",
+      "patch": {
+        "auth": [
+          { "id": "google_oauth", "kind": "oauth2", "provider": "google-calendar" },
+          { "id": "none", "kind": "none" }
+        ],
+        "cli": [
+          {
+            "id": "acme_local_cli",
+            "auth": "none",
+            "binaries": [
+              { "name": "acmetool" }
+            ]
+          }
+        ]
+      },
+      "expected_code": "cli_binary_artifact_required"
+    },
+    {
+      "name": "cli_none_npm_without_integrity_rejected",
+      "base_example": "com.google.calendar.json",
+      "patch": {
+        "auth": [
+          { "id": "google_oauth", "kind": "oauth2", "provider": "google-calendar" },
+          { "id": "none", "kind": "none" }
+        ],
+        "cli": [
+          {
+            "id": "acme_local_cli",
+            "auth": "none",
+            "binaries": [
+              {
+                "name": "acmetool",
+                "npm": {
+                  "package": "acmetool-cli",
+                  "version": "1.0.0"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected_code": "cli_npm_integrity_required"
+    },
+    {
+      "name": "license_source_url_http_rejected",
+      "base_example": "com.google.calendar.json",
+      "patch": {
+        "license": {
+          "spdx": "GPL-3.0-or-later",
+          "source_url": "http://releases.acme.example/acmetool-1.0.0.tar.xz"
+        }
+      },
+      "expected_code": "license_source_url_invalid"
+    },
+    {
+      "name": "license_source_url_ip_rejected",
+      "base_example": "com.google.calendar.json",
+      "patch": {
+        "license": {
+          "spdx": "GPL-3.0-or-later",
+          "source_url": "https://192.0.2.10/acmetool-1.0.0.tar.xz"
+        }
+      },
+      "expected_code": "ip_host_forbidden"
+    },
+    {
+      "name": "license_spdx_invalid_rejected",
+      "base_example": "com.google.calendar.json",
+      "patch": {
+        "license": {
+          "spdx": "",
+          "source_url": "https://releases.acme.example/acmetool-1.0.0.tar.xz"
+        }
+      },
+      "expected_code": "license_spdx_invalid"
+    },
+    {
+      "name": "generic_http_api_organization_tier_rejected",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "order_status",
+            "server": "erp",
+            "class": "read",
+            "idempotent": true,
+            "http_template": {
+              "base_url": "https://erp.cliente.example",
+              "allowed_methods": ["GET"],
+              "path_prefix": "/orders/"
+            },
+            "axes": {
+              "actor": ["person", "task_agent", "channel_agent"],
+              "effect": "read",
+              "purpose": "mx.cliente.erp:order_status"
+            },
+            "description": "Consulta pedidos en modo genérico (prohibido en organization).",
+            "input_schema": { "type": "object", "properties": {}, "additionalProperties": false }
+          }
+        ]
+      },
+      "expected_code": "organization_generic_http_api_forbidden"
+    },
+    {
+      "name": "generic_http_api_delete_without_destructive_approval_rejected",
+      "base_example": "ai.danil.cloudflare.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "cloudflare_api_request",
+            "server": "cf_api",
+            "class": "write",
+            "idempotent": false,
+            "http_template": {
+              "base_url": "https://api.cloudflare.com",
+              "allowed_methods": ["GET", "DELETE"],
+              "path_prefix": "/client/v4/"
+            },
+            "axes": {
+              "actor": ["person", "task_agent"],
+              "effect": "write",
+              "data": ["org"],
+              "data_at": "third_party",
+              "governance": "notify",
+              "purpose": "ai.danil.cloudflare:api_request"
+            },
+            "description": "DELETE sin destructive ni approval.",
+            "input_schema": { "type": "object", "properties": {}, "additionalProperties": false }
+          }
+        ]
+      },
+      "expected_code": "http_template_delete_requires_destructive_approval"
+    },
+    {
+      "name": "generic_http_api_delete_missing_governance_approval_rejected",
+      "base_example": "ai.danil.cloudflare.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "cloudflare_api_delete",
+            "server": "cf_api",
+            "class": "destructive",
+            "idempotent": false,
+            "http_template": {
+              "base_url": "https://api.cloudflare.com",
+              "allowed_methods": ["DELETE"],
+              "path_prefix": "/client/v4/"
+            },
+            "axes": {
+              "actor": ["person", "task_agent"],
+              "effect": "destructive",
+              "data": ["org"],
+              "data_at": "third_party",
+              "purpose": "ai.danil.cloudflare:api_delete"
+            },
+            "description": "DELETE destructivo sin governance=approval.",
+            "input_schema": { "type": "object", "properties": {}, "additionalProperties": false }
+          }
+        ]
+      },
+      "expected_code": "http_template_delete_requires_destructive_approval"
+    },
+    {
+      "name": "generic_http_api_path_prefix_traversal_rejected",
+      "base_example": "ai.danil.cloudflare.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "cloudflare_api_request",
+            "server": "cf_api",
+            "class": "read",
+            "idempotent": true,
+            "http_template": {
+              "base_url": "https://api.cloudflare.com",
+              "allowed_methods": ["GET"],
+              "path_prefix": "/client/../v4/"
+            },
+            "axes": {
+              "actor": ["person", "task_agent"],
+              "effect": "read",
+              "data": ["org"],
+              "data_at": "third_party",
+              "purpose": "ai.danil.cloudflare:api_request"
+            },
+            "description": "Prefijo con traversal.",
+            "input_schema": { "type": "object", "properties": {}, "additionalProperties": false }
+          }
+        ]
+      },
+      "expected_code": "http_template_path_prefix_invalid"
+    },
+    {
+      "name": "generic_http_api_path_prefix_query_rejected",
+      "base_example": "ai.danil.cloudflare.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "cloudflare_api_request",
+            "server": "cf_api",
+            "class": "read",
+            "idempotent": true,
+            "http_template": {
+              "base_url": "https://api.cloudflare.com",
+              "allowed_methods": ["GET"],
+              "path_prefix": "/client/v4?all=1"
+            },
+            "axes": {
+              "actor": ["person", "task_agent"],
+              "effect": "read",
+              "data": ["org"],
+              "data_at": "third_party",
+              "purpose": "ai.danil.cloudflare:api_request"
+            },
+            "description": "Prefijo con query.",
+            "input_schema": { "type": "object", "properties": {}, "additionalProperties": false }
+          }
+        ]
+      },
+      "expected_code": "http_template_path_prefix_invalid"
+    },
+    {
+      "name": "generic_http_api_mixed_path_template_and_path_prefix_rejected",
+      "base_example": "ai.danil.cloudflare.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "cloudflare_api_request",
+            "server": "cf_api",
+            "class": "read",
+            "idempotent": true,
+            "http_template": {
+              "method": "GET",
+              "base_url": "https://api.cloudflare.com",
+              "path_template": "/client/v4/zones",
+              "path_prefix": "/client/v4/"
+            },
+            "axes": {
+              "actor": ["person", "task_agent"],
+              "effect": "read",
+              "data": ["org"],
+              "data_at": "third_party",
+              "purpose": "ai.danil.cloudflare:api_request"
+            },
+            "description": "Mezcla modo fijo y modo genérico.",
+            "input_schema": { "type": "object", "properties": {}, "additionalProperties": false }
+          }
+        ]
+      },
+      "expected_code": "http_template_mode_conflict"
+    },
+    {
+      "name": "generic_http_api_host_not_in_permissions_rejected",
+      "base_example": "ai.danil.cloudflare.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "cloudflare_api_request",
+            "server": "cf_api",
+            "class": "read",
+            "idempotent": true,
+            "http_template": {
+              "base_url": "https://other.ejemplo.com",
+              "allowed_methods": ["GET"],
+              "path_prefix": "/v4/"
+            },
+            "axes": {
+              "actor": ["person", "task_agent"],
+              "effect": "read",
+              "data": ["org"],
+              "data_at": "third_party",
+              "purpose": "ai.danil.cloudflare:api_request"
+            },
+            "description": "Host fuera de permissions.hosts.",
+            "input_schema": { "type": "object", "properties": {}, "additionalProperties": false }
+          }
+        ]
+      },
+      "expected_code": "host_not_in_permissions"
+    },
+    {
+      "name": "generic_http_api_denied_path_prefix_invalid_rejected",
+      "base_example": "ai.danil.cloudflare.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "cloudflare_api_request",
+            "server": "cf_api",
+            "class": "read",
+            "idempotent": true,
+            "http_template": {
+              "base_url": "https://api.cloudflare.com",
+              "allowed_methods": ["GET"],
+              "path_prefix": "/client/v4/",
+              "denied_path_prefixes": ["user/tokens"]
+            },
+            "axes": {
+              "actor": ["person", "task_agent"],
+              "effect": "read",
+              "data": ["org"],
+              "data_at": "third_party",
+              "purpose": "ai.danil.cloudflare:api_request"
+            },
+            "description": "denied_path_prefixes sin barra inicial.",
+            "input_schema": { "type": "object", "properties": {}, "additionalProperties": false }
+          }
+        ]
+      },
+      "expected_code": "http_template_denied_path_prefix_invalid"
+    },
+    {
+      "name": "generic_http_api_denied_path_pattern_invalid_regex_rejected",
+      "base_example": "ai.danil.cloudflare.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "cloudflare_api_request",
+            "server": "cf_api",
+            "class": "read",
+            "idempotent": true,
+            "http_template": {
+              "base_url": "https://api.cloudflare.com",
+              "allowed_methods": ["GET"],
+              "path_prefix": "/client/v4/",
+              "denied_path_patterns": ["^/client/v4/[unclosed"]
+            },
+            "axes": {
+              "actor": ["person", "task_agent"],
+              "effect": "read",
+              "data": ["org"],
+              "data_at": "third_party",
+              "purpose": "ai.danil.cloudflare:api_request"
+            },
+            "description": "Regex inválida en denied_path_patterns.",
+            "input_schema": { "type": "object", "properties": {}, "additionalProperties": false }
+          }
+        ]
+      },
+      "expected_code": "http_template_denied_path_pattern_invalid"
+    },
+    {
+      "name": "generic_http_api_denied_path_pattern_unsafe_regex_rejected",
+      "base_example": "ai.danil.cloudflare.json",
+      "patch": {
+        "tools": [
+          {
+            "name": "cloudflare_api_request",
+            "server": "cf_api",
+            "class": "read",
+            "idempotent": true,
+            "http_template": {
+              "base_url": "https://api.cloudflare.com",
+              "allowed_methods": ["GET"],
+              "path_prefix": "/client/v4/",
+              "denied_path_patterns": ["^/client/v4/(a+)+$"]
+            },
+            "axes": {
+              "actor": ["person", "task_agent"],
+              "effect": "read",
+              "data": ["org"],
+              "data_at": "third_party",
+              "purpose": "ai.danil.cloudflare:api_request"
+            },
+            "description": "Regex con cuantificadores anidados en denied_path_patterns.",
+            "input_schema": { "type": "object", "properties": {}, "additionalProperties": false }
+          }
+        ]
+      },
+      "expected_code": "http_template_denied_path_pattern_unsafe"
+    },
+    {
+      "name": "generic_http_api_path_prefix_semicolon_rejected",
+      "base_example": "ai.danil.cloudflare.json",
+      "patch": {
+        "agent_connector": { "tools": [] },
+        "tools": [
+          {
+            "name": "cloudflare_api_read",
+            "server": "cf_api",
+            "class": "read",
+            "idempotent": true,
+            "http_template": {
+              "base_url": "https://api.cloudflare.com",
+              "allowed_methods": ["GET"],
+              "path_prefix": "/client/v4;param=1/"
+            },
+            "axes": {
+              "actor": ["person", "task_agent"],
+              "effect": "read",
+              "data": ["org"],
+              "data_at": "third_party",
+              "purpose": "ai.danil.cloudflare:api_read"
+            },
+            "description": "Prefijo con punto y coma.",
+            "input_schema": { "type": "object", "properties": {}, "additionalProperties": false }
+          }
+        ]
+      },
+      "expected_code": "http_template_path_prefix_invalid"
+    },
+    {
+      "name": "generic_http_api_path_prefix_encoded_semicolon_and_percent_rejected",
+      "base_example": "ai.danil.cloudflare.json",
+      "patch": {
+        "agent_connector": { "tools": [] },
+        "tools": [
+          {
+            "name": "cloudflare_api_read",
+            "server": "cf_api",
+            "class": "read",
+            "idempotent": true,
+            "http_template": {
+              "base_url": "https://api.cloudflare.com",
+              "allowed_methods": ["GET"],
+              "path_prefix": "/client/v4/%3b%25/"
+            },
+            "axes": {
+              "actor": ["person", "task_agent"],
+              "effect": "read",
+              "data": ["org"],
+              "data_at": "third_party",
+              "purpose": "ai.danil.cloudflare:api_read"
+            },
+            "description": "Prefijo con %3b y doble codificación %25.",
+            "input_schema": { "type": "object", "properties": {}, "additionalProperties": false }
+          }
+        ]
+      },
+      "expected_code": "http_template_path_prefix_invalid"
+    },
+    {
+      "name": "cli_broker_both_base_url_env_and_flag_rejected",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "stripe_cli",
+            "auth": "stripe_app",
+            "binaries": [{ "name": "stripe", "artifact": "stripe", "artifact_bin": "stripe" }],
+            "broker": {
+              "upstream_base_url": "https://api.stripe.com",
+              "base_url_env": "STRIPE_API_BASE_URL",
+              "base_url_flag": "--api-base",
+              "token_env": "STRIPE_API_KEY"
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_base_url_conflict"
+    },
+    {
+      "name": "cli_broker_missing_both_base_url_env_and_flag_rejected",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "stripe_cli",
+            "auth": "stripe_app",
+            "binaries": [{ "name": "stripe", "artifact": "stripe", "artifact_bin": "stripe" }],
+            "broker": {
+              "upstream_base_url": "https://api.stripe.com",
+              "token_env": "STRIPE_API_KEY"
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_base_url_required"
+    },
+    {
+      "name": "cli_broker_base_url_flag_invalid_format_rejected",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "stripe_cli",
+            "auth": "stripe_app",
+            "binaries": [{ "name": "stripe", "artifact": "stripe", "artifact_bin": "stripe" }],
+            "broker": {
+              "upstream_base_url": "https://api.stripe.com",
+              "base_url_flag": "--api-base=http://evil",
+              "token_env": "STRIPE_API_KEY"
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_base_url_flag_invalid"
+    },
+    {
+      "name": "cli_platform_account_auth_forbidden",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "stripe_cli",
+            "auth": "stripe_connect",
+            "binaries": [{ "name": "stripe", "artifact": "stripe", "artifact_bin": "stripe" }],
+            "broker": {
+              "upstream_base_url": "https://api.stripe.com",
+              "base_url_flag": "--api-base",
+              "token_env": "STRIPE_API_KEY"
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_auth_kind_unsupported"
+    },
+    {
+      "name": "platform_account_non_first_party_rejected",
+      "base_example": "com.google.calendar.json",
+      "patch": {
+        "auth": [
+          {
+            "id": "google_oauth",
+            "kind": "platform_account",
+            "provider": "stripe-connect",
+            "account_header": "Stripe-Account"
+          }
+        ]
+      },
+      "expected_code": "platform_account_only_first_party"
+    },
+    {
+      "name": "platform_account_forbidden_header_authorization_rejected",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "auth": [
+          { "id": "stripe_app", "kind": "oauth2", "provider": "stripe-app", "scopes": ["charge_read"] },
+          { "id": "stripe_connect", "kind": "platform_account", "provider": "stripe-connect", "account_header": "Authorization" },
+          { "id": "link", "kind": "oauth2", "provider": "link", "scopes": ["account:read"] }
+        ]
+      },
+      "expected_code": "platform_account_header_forbidden"
+    },
+    {
+      "name": "platform_account_slots_forbidden",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "auth": [
+          { "id": "stripe_app", "kind": "oauth2", "provider": "stripe-app", "scopes": ["charge_read"] },
+          {
+            "id": "stripe_connect",
+            "kind": "platform_account",
+            "provider": "stripe-connect",
+            "account_header": "Stripe-Account",
+            "slots": [{ "name": "k", "inject": { "as": "bearer", "name": "Authorization" } }]
+          },
+          { "id": "link", "kind": "oauth2", "provider": "link", "scopes": ["account:read"] }
+        ]
+      },
+      "expected_code": "platform_account_slots_forbidden"
+    },
+    {
+      "name": "auth_account_header_on_oauth2_rejected",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "auth": [
+          { "id": "stripe_app", "kind": "oauth2", "provider": "stripe-app", "account_header": "Stripe-Account", "scopes": ["charge_read"] },
+          { "id": "stripe_connect", "kind": "platform_account", "provider": "stripe-connect", "account_header": "Stripe-Account" },
+          { "id": "link", "kind": "oauth2", "provider": "link", "scopes": ["account:read"] }
+        ]
+      },
+      "expected_code": "auth_account_header_only_platform_account"
+    },
+    {
+      "name": "generic_http_api_payment_routes_without_derive_class_rejected",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "agent_connector": { "tools": [] },
+        "tools": [
+          {
+            "name": "stripe_api",
+            "server": "stripe_api",
+            "class": "payment",
+            "idempotent": false,
+            "http_template": {
+              "base_url": "https://api.stripe.com",
+              "allowed_methods": ["GET", "POST"],
+              "path_prefix": "/v1/",
+              "payment_routes": [
+                { "method": "POST", "path_pattern": "^/v1/charges(?:/|$)", "action": "charge" }
+              ]
+            },
+            "axes": {
+              "actor": ["person", "task_agent"],
+              "effect": "payment",
+              "data": ["org"],
+              "data_at": "third_party",
+              "governance": "approval",
+              "purpose": "ai.danil.stripe:stripe_api"
+            },
+            "description": "payment_routes sin derive_class_from_method.",
+            "input_schema": { "type": "object", "required": ["method", "path"], "properties": { "method": { "type": "string" }, "path": { "type": "string" } }, "additionalProperties": false }
+          }
+        ]
+      },
+      "expected_code": "http_template_payment_routes_requires_derive_class"
+    },
+    {
+      "name": "generic_http_api_payment_routes_without_approval_rejected",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "agent_connector": { "tools": [] },
+        "tools": [
+          {
+            "name": "stripe_api",
+            "server": "stripe_api",
+            "class": "write",
+            "idempotent": false,
+            "http_template": {
+              "base_url": "https://api.stripe.com",
+              "allowed_methods": ["GET", "POST"],
+              "path_prefix": "/v1/",
+              "derive_class_from_method": true,
+              "payment_routes": [
+                { "method": "POST", "path_pattern": "^/v1/charges(?:/|$)", "action": "charge" }
+              ]
+            },
+            "axes": {
+              "actor": ["person", "task_agent"],
+              "effect": "write",
+              "data": ["org"],
+              "data_at": "third_party",
+              "governance": "free",
+              "purpose": "ai.danil.stripe:stripe_api"
+            },
+            "description": "payment_routes sin governance=approval ni class=payment.",
+            "input_schema": { "type": "object", "required": ["method", "path"], "properties": { "method": { "type": "string" }, "path": { "type": "string" } }, "additionalProperties": false }
+          }
+        ]
+      },
+      "expected_code": "http_template_payment_routes_requires_approval"
+    },
+    {
+      "name": "generic_http_api_payment_route_get_method_rejected",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "agent_connector": { "tools": [] },
+        "tools": [
+          {
+            "name": "stripe_api",
+            "server": "stripe_api",
+            "class": "payment",
+            "idempotent": false,
+            "http_template": {
+              "base_url": "https://api.stripe.com",
+              "allowed_methods": ["GET", "POST"],
+              "path_prefix": "/v1/",
+              "derive_class_from_method": true,
+              "payment_routes": [
+                { "method": "GET", "path_pattern": "^/v1/charges(?:/|$)" }
+              ]
+            },
+            "axes": {
+              "actor": ["person", "task_agent"],
+              "effect": "payment",
+              "data": ["org"],
+              "data_at": "third_party",
+              "governance": "approval",
+              "purpose": "ai.danil.stripe:stripe_api"
+            },
+            "description": "GET no puede ser ruta de dinero.",
+            "input_schema": { "type": "object", "required": ["method", "path"], "properties": { "method": { "type": "string" }, "path": { "type": "string" } }, "additionalProperties": false }
+          }
+        ]
+      },
+      "expected_code": "http_template_payment_route_method_invalid"
+    },
+    {
+      "name": "generic_http_api_payment_route_method_not_in_allowed_methods_rejected",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "agent_connector": { "tools": [] },
+        "tools": [
+          {
+            "name": "stripe_api",
+            "server": "stripe_api",
+            "class": "payment",
+            "idempotent": false,
+            "http_template": {
+              "base_url": "https://api.stripe.com",
+              "allowed_methods": ["GET", "POST"],
+              "path_prefix": "/v1/",
+              "derive_class_from_method": true,
+              "payment_routes": [
+                { "method": "DELETE", "path_pattern": "^/v1/subscriptions/[^/]+$" }
+              ]
+            },
+            "axes": {
+              "actor": ["person", "task_agent"],
+              "effect": "payment",
+              "data": ["org"],
+              "data_at": "third_party",
+              "governance": "approval",
+              "purpose": "ai.danil.stripe:stripe_api"
+            },
+            "description": "Método en payment_routes ausente en allowed_methods.",
+            "input_schema": { "type": "object", "required": ["method", "path"], "properties": { "method": { "type": "string" }, "path": { "type": "string" } }, "additionalProperties": false }
+          }
+        ]
+      },
+      "expected_code": "http_template_payment_route_method_not_allowed"
+    },
+    {
+      "name": "generic_http_api_payment_route_unsafe_regex_rejected",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "agent_connector": { "tools": [] },
+        "tools": [
+          {
+            "name": "stripe_api",
+            "server": "stripe_api",
+            "class": "payment",
+            "idempotent": false,
+            "http_template": {
+              "base_url": "https://api.stripe.com",
+              "allowed_methods": ["GET", "POST"],
+              "path_prefix": "/v1/",
+              "derive_class_from_method": true,
+              "payment_routes": [
+                { "method": "POST", "path_pattern": "^/v1/(a+)+$" }
+              ]
+            },
+            "axes": {
+              "actor": ["person", "task_agent"],
+              "effect": "payment",
+              "data": ["org"],
+              "data_at": "third_party",
+              "governance": "approval",
+              "purpose": "ai.danil.stripe:stripe_api"
+            },
+            "description": "Regex ReDoS en payment_routes.",
+            "input_schema": { "type": "object", "required": ["method", "path"], "properties": { "method": { "type": "string" }, "path": { "type": "string" } }, "additionalProperties": false }
+          }
+        ]
+      },
+      "expected_code": "http_template_payment_route_pattern_unsafe"
+    },
+    {
+      "name": "remote_mcp_payment_tools_on_worker_rejected",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "servers": [
+          {
+            "id": "pay",
+            "runtime": "worker",
+            "worker_name": "danil-connector-stripe",
+            "auth": ["stripe_app", "stripe_connect", "link"],
+            "payment_tools": [{ "name": "create_payment_link", "action": "create_payment_link" }]
+          },
+          {
+            "id": "stripe_mcp",
+            "runtime": "remote_mcp",
+            "auth": "stripe_app",
+            "remote_url": "https://mcp.stripe.com"
+          },
+          {
+            "id": "stripe_api",
+            "runtime": "http_template",
+            "auth": ["stripe_app", "stripe_connect"],
+            "base_url": "https://api.stripe.com"
+          }
+        ]
+      },
+      "expected_code": "remote_mcp_payment_tools_only_remote_mcp"
+    },
+    {
+      "name": "remote_mcp_payment_tool_duplicate_name_rejected",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {
+        "servers": [
+          {
+            "id": "pay",
+            "runtime": "worker",
+            "worker_name": "danil-connector-stripe",
+            "auth": ["stripe_app", "stripe_connect", "link"]
+          },
+          {
+            "id": "stripe_mcp",
+            "runtime": "remote_mcp",
+            "auth": "stripe_app",
+            "remote_url": "https://mcp.stripe.com",
+            "payment_tools": [
+              { "name": "stripe_api_write", "action": "refund" },
+              { "name": "stripe_api_write", "action": "cancel_subscription" }
+            ]
+          },
+          {
+            "id": "stripe_api",
+            "runtime": "http_template",
+            "auth": ["stripe_app", "stripe_connect"],
+            "base_url": "https://api.stripe.com"
+          }
+        ]
+      },
+      "expected_code": "remote_mcp_payment_tool_duplicate"
+    },
+    {
+      "name": "remote_mcp_payment_tools_without_payment_permission_rejected",
+      "base_example": "ai.danil.github.json",
+      "patch": {
+        "servers": [
+          {
+            "id": "github_mcp",
+            "runtime": "remote_mcp",
+            "auth": "github_app",
+            "remote_url": "https://api.githubcopilot.com/mcp/readonly",
+            "payment_tools": [{ "name": "charge_action", "action": "charge" }]
+          }
+        ]
+      },
+      "expected_code": "tool_effect_not_in_permissions"
     }
   ]
 }

@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ai.danil.stripe",
   "slug": "stripe",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "publisher": { "id": "danil", "tier": "first_party" },
   "scope": "vertical",
   "install_scope": "organization",
@@ -12,8 +12,8 @@
   "display": {
     "name": { "es": "Stripe", "en": "Stripe" },
     "summary": {
-      "es": "Cobra con ligas de pago y revisa los ingresos de la cuenta de Stripe de tu organización.",
-      "en": "Collect payments with checkout links and review revenue from your organization's Stripe account."
+      "es": "Opera tu cuenta de Stripe por MCP oficial, API completa y CLI local, o cobra con Connect y paga con Link pidiendo aprobación en dinero real.",
+      "en": "Operate your Stripe account via official MCP, full API, and local CLI, or collect payments with Connect and pay with Link with live-money approval."
     },
     "icon": "credit-card"
   },
@@ -22,26 +22,99 @@
     {
       "id": "stripe_app",
       "kind": "oauth2",
-      "provider": "stripe",
+      "provider": "stripe-app",
       "scopes": [
-        "checkout_session_write",
-        "checkout_session_read",
-        "payment_intent_read",
-        "charge_read",
-        "customer_read",
-        "subscription_read",
-        "invoice_read",
         "balance_read",
+        "charge_read",
+        "charge_write",
+        "checkout_session_read",
+        "checkout_session_write",
+        "customer_read",
+        "customer_write",
+        "event_read",
+        "invoice_read",
+        "invoice_write",
+        "payment_intent_read",
+        "payment_intent_write",
         "payout_read",
-        "event_read"
+        "payout_write",
+        "price_read",
+        "price_write",
+        "product_read",
+        "product_write",
+        "refund_read",
+        "refund_write",
+        "subscription_read",
+        "subscription_write",
+        "transfer_read",
+        "transfer_write",
+        "webhook_endpoint_read",
+        "webhook_endpoint_write"
       ]
     },
     {
-      "id": "stripe_rak",
-      "kind": "secret",
-      "slots": [
-        { "name": "restricted_key", "inject": { "as": "bearer", "name": "Authorization" } }
+      "id": "stripe_connect",
+      "kind": "platform_account",
+      "provider": "stripe-connect",
+      "account_header": "Stripe-Account"
+    },
+    {
+      "id": "link",
+      "kind": "oauth2",
+      "provider": "link",
+      "scopes": [
+        "account:read",
+        "payment_credentials:write"
       ]
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "stripe",
+      "version": "1.57.0",
+      "targets": {
+        "x86_64-unknown-linux-gnu": {
+          "url": "https://github.com/stripe/stripe-cli/releases/download/v1.57.0/stripe_1.57.0_linux_x86_64.tar.gz",
+          "sha256": "6928521fa1cdffa49948c4aafc56283642b0d8b822ce75db1023686dc6a22458"
+        },
+        "aarch64-unknown-linux-gnu": {
+          "url": "https://github.com/stripe/stripe-cli/releases/download/v1.57.0/stripe_1.57.0_linux_arm64.tar.gz",
+          "sha256": "ca62c672585caed4e2c39252ccbc8b9b31b43533e21d946f305ccc33d6d7cffd"
+        },
+        "aarch64-apple-darwin": {
+          "url": "https://github.com/stripe/stripe-cli/releases/download/v1.57.0/stripe_1.57.0_mac-os_arm64.tar.gz",
+          "sha256": "6377e58641b13b87eb4b7679d7d5e53aed95c3ba655deb909ae92ce12372508d"
+        },
+        "x86_64-pc-windows-msvc": {
+          "url": "https://github.com/stripe/stripe-cli/releases/download/v1.57.0/stripe_1.57.0_windows_x86_64.zip",
+          "sha256": "53b6dec33c71fad6c7e436b82c0e4b44d74d4b520897f608ca13b7357049a905"
+        }
+      }
+    }
+  ],
+  "cli": [
+    {
+      "id": "stripe_cli",
+      "auth": "stripe_app",
+      "binaries": [
+        {
+          "name": "stripe",
+          "artifact": "stripe",
+          "artifact_bin": "stripe"
+        }
+      ],
+      "broker": {
+        "upstream_base_url": "https://api.stripe.com",
+        "base_url_flag": "--api-base",
+        "token_env": "STRIPE_API_KEY",
+        "auth_header": "Authorization",
+        "auth_prefix": "Bearer ",
+        "strip_env": ["STRIPE_SECRET_KEY", "STRIPE_PUBLISHABLE_KEY"],
+        "isolated_config_env": ["XDG_CONFIG_HOME"],
+        "blocked_subcommands": ["login", "logout", "config"],
+        "denied_path_prefixes": ["/v1/account_links", "/v1/oauth"],
+        "max_body_bytes": 10485760
+      }
     }
   ],
   "servers": [
@@ -49,7 +122,25 @@
       "id": "pay",
       "runtime": "worker",
       "worker_name": "danil-connector-stripe",
-      "auth": ["stripe_app", "stripe_rak"]
+      "auth": ["stripe_app", "stripe_connect", "link"]
+    },
+    {
+      "id": "stripe_mcp",
+      "runtime": "remote_mcp",
+      "auth": "stripe_app",
+      "remote_url": "https://mcp.stripe.com",
+      "payment_tools": [
+        { "name": "stripe_api_write", "action": "stripe_mcp_write" },
+        { "name": "send_money", "action": "send_money" },
+        { "name": "transfer_money", "action": "transfer_money" },
+        { "name": "convert_currency", "action": "convert_currency" }
+      ]
+    },
+    {
+      "id": "stripe_api",
+      "runtime": "http_template",
+      "auth": ["stripe_app", "stripe_connect"],
+      "base_url": "https://api.stripe.com"
     }
   ],
   "tools": [
@@ -108,27 +199,50 @@
       }
     },
     {
-      "name": "revenue_summary",
-      "server": "pay",
-      "class": "read",
-      "idempotent": true,
+      "name": "stripe_api",
+      "server": "stripe_api",
+      "class": "payment",
+      "idempotent": false,
+      "http_template": {
+        "base_url": "https://api.stripe.com",
+        "allowed_methods": ["GET", "POST", "DELETE"],
+        "path_prefix": "/v1/",
+        "derive_class_from_method": true,
+        "payment_routes": [
+          { "method": "POST", "path_pattern": "^/v1/charges(?:/|$)", "action": "charge" },
+          { "method": "POST", "path_pattern": "^/v1/payment_intents(?:/[^/]+/(?:confirm|capture))?$", "action": "payment_intent" },
+          { "method": "POST", "path_pattern": "^/v1/refunds(?:/|$)", "action": "refund" },
+          { "method": "POST", "path_pattern": "^/v1/transfers(?:/|$)", "action": "transfer" },
+          { "method": "POST", "path_pattern": "^/v1/payouts(?:/|$)", "action": "payout" },
+          { "method": "DELETE", "path_pattern": "^/v1/subscriptions/[^/]+$", "action": "cancel_subscription" },
+          { "method": "POST", "path_pattern": "^/v1/subscriptions/[^/]+/cancel$", "action": "cancel_subscription" },
+          { "method": "POST", "path_pattern": "^/v1/invoices/[^/]+/pay$", "action": "pay_invoice" }
+        ],
+        "denied_path_prefixes": ["/v1/account_links", "/v1/oauth"],
+        "auth_mode": "connection"
+      },
       "axes": {
         "actor": ["person", "task_agent"],
-        "effect": "read",
+        "effect": "payment",
         "data": ["org"],
         "data_at": "third_party",
-        "governance": "free",
+        "governance": "approval",
         "cost": "none",
         "primitive": "none",
-        "purpose": "ai.danil.stripe:revenue_summary"
+        "purpose": "ai.danil.stripe:stripe_api"
       },
-      "description": "Resume los ingresos netos de la cuenta de Stripe en un periodo.",
+      "description": "Ejecuta peticiones GET, POST o DELETE en api.stripe.com/v1/; deriva read/write/payment y exige aprobación en modo live para rutas de dinero.",
       "input_schema": {
         "type": "object",
-        "required": ["from_date", "to_date"],
+        "required": ["method", "path"],
         "properties": {
-          "from_date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
-          "to_date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+          "method": { "type": "string", "enum": ["GET", "POST", "DELETE"] },
+          "path": { "type": "string", "pattern": "^/v1/.+" },
+          "query": {
+            "type": "object",
+            "additionalProperties": { "type": ["string", "number", "boolean"] }
+          },
+          "body": {}
         },
         "additionalProperties": false
       }
@@ -151,14 +265,21 @@
       "kind": "oauth_account",
       "title": { "es": "Cuenta de Stripe", "en": "Stripe account" },
       "auth": "stripe_app",
-      "providers": ["stripe"]
+      "providers": ["stripe-app"]
     },
     {
-      "id": "stripe_restricted_key",
-      "kind": "api_key",
-      "title": { "es": "Llave restringida de Stripe", "en": "Stripe restricted key" },
-      "auth": "stripe_rak",
-      "providers": ["stripe"]
+      "id": "stripe_connect_account",
+      "kind": "platform_account",
+      "title": { "es": "Cobrar con Danil (Stripe Connect)", "en": "Collect payments with Danil (Stripe Connect)" },
+      "auth": "stripe_connect",
+      "providers": ["stripe-connect"]
+    },
+    {
+      "id": "link_wallet",
+      "kind": "oauth_account",
+      "title": { "es": "Billetera Link", "en": "Link wallet" },
+      "auth": "link",
+      "providers": ["link"]
     }
   ],
   "events": [
@@ -169,9 +290,9 @@
     "chat": []
   },
   "permissions": {
-    "hosts": ["api.stripe.com"],
+    "hosts": ["mcp.stripe.com", "api.stripe.com", "api.link.com", "github.com"],
     "danil_scopes": [],
     "data": ["contacts_personal", "org"],
-    "effects": ["read", "payment"]
+    "effects": ["read", "write", "payment"]
   }
 }

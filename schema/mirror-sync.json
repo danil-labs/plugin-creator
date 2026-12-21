@@ -1,7 +1,7 @@
 {
   "source_repo": "danil-labs/danil-contracts",
   "source_ref": "dev",
-  "source_commit": "aebc152a6c514a8359b6e248efb52219e93dd7e6",
+  "source_commit": "61fdbba4ad2a6708a622148991e1264ecedb7ceb",
   "files": {
     "schema/base-danil-v1/schemas/base-danil.v1.schema.json": {
       "upstream": "platform/base-danil-v1/schemas/base-danil.v1.schema.json",
@@ -9,7 +9,7 @@
     },
     "schema/extension-manifest-v1/schemas/extension-manifest.v1.schema.json": {
       "upstream": "platform/extension-manifest-v1/schemas/extension-manifest.v1.schema.json",
-      "sha256": "0c7a798f2752aa7a45e2266848153373f6a7c27137243e4da1a1fcb18cec8906"
+      "sha256": "1287bee8a99c21be110ec9aa4565d9f5e3d4d22663ad23eea1689fdf5629d853"
     },
     "src/platform/base-danil-v1/contract.mjs": {
       "upstream": "platform/base-danil-v1/contract.mjs",
@@ -17,7 +17,7 @@
     },
     "src/platform/extension-manifest-v1/contract.mjs": {
       "upstream": "platform/extension-manifest-v1/contract.mjs",
-      "sha256": "426f1d08282e8859b2651a94a4caea3d26a231abf5e74416449f0ef52e142a8f"
+      "sha256": "a3db6cc8bae0367eded3d5d453990c24cbfdff125f29dfdf5a3004be8e9e08b5"
     },
     "src/platform/extension-manifest-v1/lib/schema-subset.mjs": {
       "upstream": "platform/extension-manifest-v1/lib/schema-subset.mjs",
@@ -33,7 +33,27 @@
     },
     "conformance/vectors/manifests-v1.json": {
       "upstream": "platform/extension-manifest-v1/vectors/manifests-v1.json",
-      "sha256": "5f9bdc34d5a6072c6838b38d58801ad999cee600a87d413b90d0ff816b874b2e"
+      "sha256": "9d9b456fe47626e0123f129150df1ffcd9353d790f6aad0ecc65e04f8cf39a6c"
+    },
+    "conformance/examples/ai.danil.cloudflare.json": {
+      "upstream": "platform/extension-manifest-v1/examples/ai.danil.cloudflare.json",
+      "sha256": "60bfef160b2a44a1d405b46a0db32a55105a48a8d07911f6f34e824a7c012e82"
+    },
+    "conformance/examples/ai.danil.github.json": {
+      "upstream": "platform/extension-manifest-v1/examples/ai.danil.github.json",
+      "sha256": "5e891941c853211ce4a1e00df18cba527a3cc4a7c778abbc9b576dcaa1da2e2d"
+    },
+    "conformance/examples/ai.danil.gmail.json": {
+      "upstream": "platform/extension-manifest-v1/examples/ai.danil.gmail.json",
+      "sha256": "c352a608565e454f76c1a44c5b0e7c3f3104555ea7a4e8460ad827e31bcbfcf7"
+    },
+    "conformance/examples/ai.danil.google-calendar.json": {
+      "upstream": "platform/extension-manifest-v1/examples/ai.danil.google-calendar.json",
+      "sha256": "ed4a6b9351ba7e0574a4ebd4e41d8d13399a35ff56c56de087a4c4d3393b05e4"
+    },
+    "conformance/examples/ai.danil.google-drive.json": {
+      "upstream": "platform/extension-manifest-v1/examples/ai.danil.google-drive.json",
+      "sha256": "05b8a421d0d435c78b0955fc984739f0f3c3295a41b8d342b42381d7f8905439"
     },
     "conformance/examples/ai.danil.inventory.json": {
       "upstream": "platform/extension-manifest-v1/examples/ai.danil.inventory.json",
@@ -45,7 +65,7 @@
     },
     "conformance/examples/ai.danil.stripe.json": {
       "upstream": "platform/extension-manifest-v1/examples/ai.danil.stripe.json",
-      "sha256": "13cbc760f960af9462370626b18543906907b75401ea7148733d655103d0b31a"
+      "sha256": "007784e873f4a650bdb6f9fe01107787f52756a82301206387d4959a014bcbd2"
     },
     "conformance/examples/com.google.calendar.json": {
       "upstream": "platform/extension-manifest-v1/examples/com.google.calendar.json",
