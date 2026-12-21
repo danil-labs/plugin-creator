@@ -1,0 +1,347 @@
+{
+  "manifest_version": 1,
+  "id": "ai.danil.cloudflare",
+  "slug": "cloudflare",
+  "version": "1.0.0",
+  "publisher": { "id": "danil", "tier": "first_party" },
+  "scope": "vertical",
+  "install_scope": "organization",
+  "removable": true,
+  "default_installed": false,
+  "plan_minimum": "pro",
+  "display": {
+    "name": { "es": "Cloudflare", "en": "Cloudflare" },
+    "summary": {
+      "es": "Administra Workers, Pages, D1, R2, KV y DNS de tu cuenta de Cloudflare vía MCP remoto y API con credenciales selladas en Danil.",
+      "en": "Manage Workers, Pages, D1, R2, KV and DNS for your Cloudflare account via remote MCP and API with credentials sealed in Danil."
+    },
+    "icon": "cloud"
+  },
+  "base": { "axes_version": 1 },
+  "auth": [
+    {
+      "id": "cloudflare_oauth",
+      "kind": "oauth2",
+      "provider": "cloudflare",
+      "scopes": [
+        "account-settings.read",
+        "user-details.read",
+        "zone.read",
+        "zone-settings.read",
+        "zone-settings.write",
+        "ssl-certificates.read",
+        "ssl-certificates.write",
+        "dns.write",
+        "page.read",
+        "page.write",
+        "page-rules.read",
+        "page-rules.write",
+        "workers-scripts.admin",
+        "workers-scripts.content_read",
+        "workers-scripts.edit",
+        "workers-scripts.metadata_read",
+        "workers-routes.read",
+        "workers-routes.write",
+        "workers-tail.read",
+        "workers-kv-storage.read",
+        "workers-kv-storage.write",
+        "workers-r2.read",
+        "workers-r2.write",
+        "workers-r2-bucket-item.read",
+        "workers-r2-bucket-item.write",
+        "d1.read",
+        "d1.write",
+        "offline_access"
+      ]
+    },
+    {
+      "id": "cloudflare_token",
+      "kind": "secret",
+      "slots": [
+        { "name": "api_token", "inject": { "as": "bearer", "name": "Authorization" } }
+      ]
+    }
+  ],
+  "servers": [
+    {
+      "id": "cf_mcp",
+      "runtime": "remote_mcp",
+      "auth": "cloudflare_oauth",
+      "remote_url": "https://mcp.cloudflare.com/mcp"
+    },
+    {
+      "id": "cf_api",
+      "runtime": "http_template",
+      "auth": "cloudflare_oauth",
+      "base_url": "https://api.cloudflare.com"
+    }
+  ],
+  "cli": [
+    {
+      "id": "cloudflare_cli",
+      "auth": "cloudflare_oauth",
+      "binaries": [
+        {
+          "name": "wrangler",
+          "npm": {
+            "package": "wrangler",
+            "version": "4.176.0",
+            "bin": "wrangler",
+            "integrity": "sha512-dqkn9gfTwHyv5e+H2QgCWJu4/LmY4YSQWPJkAOXqbpinOWr5fknltH9xJt6/FidaV32DtgK7yR0J6dlMQFI0KQ=="
+          }
+        },
+        {
+          "name": "cf"
+        }
+      ],
+      "broker": {
+        "upstream_base_url": "https://api.cloudflare.com/client/v4",
+        "base_url_env": "CLOUDFLARE_API_BASE_URL",
+        "token_env": "CLOUDFLARE_API_TOKEN",
+        "auth_header": "Authorization",
+        "auth_prefix": "Bearer ",
+        "strip_env": ["CLOUDFLARE_API_KEY", "CLOUDFLARE_EMAIL"],
+        "isolated_config_env": ["CLOUDFLARE_CONFIG_DIR", "XDG_CONFIG_HOME"],
+        "blocked_subcommands": ["auth", "login", "logout"],
+        "denied_path_prefixes": [
+          "/user/tokens",
+          "/user/billing",
+          "/memberships",
+          "/organizations"
+        ],
+        "denied_path_patterns": [
+          "^/accounts/[^/]+/tokens(?:/|$)",
+          "^/accounts/[^/]+/members(?:/|$)",
+          "^/accounts/[^/]+/roles(?:/|$)",
+          "^/accounts/[^/]+/billing(?:/|$)",
+          "^/accounts/[^/]+/subscriptions(?:/|$)"
+        ],
+        "account_discovery": {
+          "path": "/accounts",
+          "env": "CLOUDFLARE_ACCOUNT_ID",
+          "result_path": "result.0.id",
+          "pin_scope_prefix": "/accounts/{account_id}/"
+        },
+        "confirm_destructive": [
+          { "method": "DELETE", "path_pattern": "^/zones/[^/]+$" },
+          { "method": "DELETE", "path_pattern": "^/zones/[^/]+/dns_records/[^/]+$" },
+          { "method": "DELETE", "path_pattern": "^/accounts/[^/]+/workers/scripts/[^/]+$" },
+          { "method": "DELETE", "path_pattern": "^/accounts/[^/]+/d1/database/[^/]+$" },
+          { "method": "DELETE", "path_pattern": "^/accounts/[^/]+/r2/buckets/[^/]+$" },
+          { "method": "DELETE", "path_pattern": "^/accounts/[^/]+/storage/kv/namespaces/[^/]+$" },
+          { "method": "DELETE", "path_pattern": "^/accounts/[^/]+/pages/projects/[^/]+$" }
+        ],
+        "max_body_bytes": 104857600
+      }
+    }
+  ],
+  "tools": [
+    {
+      "name": "cloudflare_mcp_search",
+      "server": "cf_mcp",
+      "class": "read",
+      "idempotent": true,
+      "remote_tool": "search",
+      "axes": {
+        "actor": ["person", "task_agent", "channel_agent"],
+        "effect": "read",
+        "data": ["org"],
+        "data_at": "third_party",
+        "purpose": "ai.danil.cloudflare:mcp_search"
+      },
+      "description": "Busca operaciones del OpenAPI oficial de Cloudflare (DNS, SSL/TLS, zonas, Workers, Pages, R2, KV, D1 y observabilidad).",
+      "input_schema": {
+        "type": "object",
+        "required": ["code"],
+        "properties": {
+          "code": { "type": "string", "minLength": 1 }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "cloudflare_mcp_execute",
+      "server": "cf_mcp",
+      "class": "destructive",
+      "idempotent": false,
+      "remote_tool": "execute",
+      "axes": {
+        "actor": ["task_agent"],
+        "effect": "destructive",
+        "data": ["org"],
+        "data_at": "third_party",
+        "governance": "approval",
+        "purpose": "ai.danil.cloudflare:mcp_execute"
+      },
+      "description": "Ejecuta código en el servidor MCP oficial de Cloudflare (pide confirmación porque puede invocar operaciones destructivas).",
+      "input_schema": {
+        "type": "object",
+        "required": ["code"],
+        "properties": {
+          "code": { "type": "string", "minLength": 1 }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "cloudflare_api_read",
+      "server": "cf_api",
+      "class": "read",
+      "idempotent": true,
+      "http_template": {
+        "base_url": "https://api.cloudflare.com",
+        "allowed_methods": ["GET"],
+        "path_prefix": "/client/v4/",
+        "denied_path_prefixes": [
+          "/client/v4/user/tokens",
+          "/client/v4/user/billing",
+          "/client/v4/user/subscriptions",
+          "/client/v4/memberships",
+          "/client/v4/organizations"
+        ],
+        "denied_path_patterns": [
+          "^/client/v4/accounts/[^/]+/(?:tokens|members|roles|billing|subscriptions|registrar)(?:/|$)",
+          "^/client/v4/zones/[^/]+/subscription(?:/|$)"
+        ]
+      },
+      "axes": {
+        "actor": ["person", "task_agent", "channel_agent"],
+        "effect": "read",
+        "data": ["org"],
+        "data_at": "third_party",
+        "purpose": "ai.danil.cloudflare:api_read"
+      },
+      "description": "Consulta cualquier endpoint GET de api.cloudflare.com/client/v4/ (cuentas, zonas, DNS, SSL/TLS, Workers, Pages, R2, KV, D1).",
+      "input_schema": {
+        "type": "object",
+        "required": ["path"],
+        "properties": {
+          "path": { "type": "string", "pattern": "^/client/v4/.+" },
+          "query": {
+            "type": "object",
+            "additionalProperties": { "type": ["string", "number", "boolean"] }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "cloudflare_api_write",
+      "server": "cf_api",
+      "class": "write",
+      "idempotent": false,
+      "http_template": {
+        "base_url": "https://api.cloudflare.com",
+        "allowed_methods": ["POST", "PUT", "PATCH"],
+        "path_prefix": "/client/v4/",
+        "denied_path_prefixes": [
+          "/client/v4/user/tokens",
+          "/client/v4/user/billing",
+          "/client/v4/user/subscriptions",
+          "/client/v4/memberships",
+          "/client/v4/organizations"
+        ],
+        "denied_path_patterns": [
+          "^/client/v4/accounts/[^/]+/(?:tokens|members|roles|billing|subscriptions|registrar)(?:/|$)",
+          "^/client/v4/zones/[^/]+/subscription(?:/|$)"
+        ]
+      },
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "write",
+        "data": ["org"],
+        "data_at": "third_party",
+        "purpose": "ai.danil.cloudflare:api_write"
+      },
+      "description": "Ejecuta POST/PUT/PATCH no destructivo en api.cloudflare.com/client/v4/ (SSL/TLS, ajustes de zona, crear/editar DNS, Workers, Pages, R2, KV, D1).",
+      "input_schema": {
+        "type": "object",
+        "required": ["method", "path"],
+        "properties": {
+          "method": { "type": "string", "enum": ["POST", "PUT", "PATCH"] },
+          "path": { "type": "string", "pattern": "^/client/v4/.+" },
+          "query": {
+            "type": "object",
+            "additionalProperties": { "type": ["string", "number", "boolean"] }
+          },
+          "body": {}
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "cloudflare_api_delete",
+      "server": "cf_api",
+      "class": "destructive",
+      "idempotent": false,
+      "http_template": {
+        "base_url": "https://api.cloudflare.com",
+        "allowed_methods": ["DELETE"],
+        "path_prefix": "/client/v4/",
+        "denied_path_prefixes": [
+          "/client/v4/user/tokens",
+          "/client/v4/user/billing",
+          "/client/v4/user/subscriptions",
+          "/client/v4/memberships",
+          "/client/v4/organizations"
+        ],
+        "denied_path_patterns": [
+          "^/client/v4/accounts/[^/]+/(?:tokens|members|roles|billing|subscriptions|registrar)(?:/|$)",
+          "^/client/v4/zones/[^/]+/subscription(?:/|$)"
+        ]
+      },
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "destructive",
+        "data": ["org"],
+        "data_at": "third_party",
+        "governance": "approval",
+        "purpose": "ai.danil.cloudflare:api_delete"
+      },
+      "description": "Ejecuta DELETE destructivo en api.cloudflare.com/client/v4/ (borrar zonas, Workers, DNS, D1, R2, KV, Pages); requiere confirmación.",
+      "input_schema": {
+        "type": "object",
+        "required": ["path"],
+        "properties": {
+          "path": { "type": "string", "pattern": "^/client/v4/.+" },
+          "query": {
+            "type": "object",
+            "additionalProperties": { "type": ["string", "number", "boolean"] }
+          },
+          "body": {}
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "agent_connector": {
+    "tools": ["cloudflare_mcp_search", "cloudflare_api_read"]
+  },
+  "connections": [
+    {
+      "id": "cloudflare_account",
+      "kind": "oauth_account",
+      "title": { "es": "Cuenta de Cloudflare", "en": "Cloudflare account" },
+      "auth": "cloudflare_oauth",
+      "providers": ["cloudflare"]
+    },
+    {
+      "id": "cloudflare_api_token",
+      "kind": "api_token",
+      "title": { "es": "Token de API de Cloudflare", "en": "Cloudflare API token" },
+      "auth": "cloudflare_token",
+      "providers": ["cloudflare"]
+    }
+  ],
+  "ui": {
+    "screens": [],
+    "chat": [],
+    "menus": []
+  },
+  "permissions": {
+    "hosts": ["mcp.cloudflare.com", "api.cloudflare.com"],
+    "danil_scopes": [],
+    "data": ["org"],
+    "effects": ["read", "write", "destructive"]
+  }
+}

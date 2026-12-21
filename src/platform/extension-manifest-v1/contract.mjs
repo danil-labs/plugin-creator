@@ -18,6 +18,7 @@ export const MESSAGING_EXTENSION_ID = "ai.danil.messaging";
 export const INVENTORY_EXTENSION_ID = "ai.danil.inventory";
 export const CLOUDFLARE_EXTENSION_ID = "ai.danil.cloudflare";
 export const LIBREOFFICE_EXTENSION_ID = "ai.danil.libreoffice";
+export const STRIPE_EXTENSION_ID = "ai.danil.stripe";
 
 export const RUNTIMES = Object.freeze([
   "http_template",
@@ -29,6 +30,32 @@ export const RUNTIMES = Object.freeze([
 ]);
 
 export const ORGANIZATION_ALLOWED_RUNTIMES = new Set(["http_template", "remote_mcp"]);
+
+export const HTTP_TEMPLATE_ALLOWED_METHODS = Object.freeze([
+  "GET",
+  "POST",
+  "PUT",
+  "PATCH",
+  "DELETE",
+]);
+const HTTP_TEMPLATE_ALLOWED_METHODS_SET = new Set(HTTP_TEMPLATE_ALLOWED_METHODS);
+
+// Regla Google OAuth (propuesta 2026-12-19-plugins-google § 3.1 y § 4): lista cerrada de scopes mínimos y hosts permitidos.
+export const GOOGLE_OAUTH_ALLOWED_SCOPES = Object.freeze([
+  "openid",
+  "email",
+  "https://www.googleapis.com/auth/calendar.events",
+  "https://www.googleapis.com/auth/calendar.freebusy",
+  "https://www.googleapis.com/auth/drive.file",
+  "https://www.googleapis.com/auth/gmail.send",
+]);
+const GOOGLE_OAUTH_ALLOWED_SCOPES_SET = new Set(GOOGLE_OAUTH_ALLOWED_SCOPES);
+
+export const GOOGLE_ALLOWED_HOSTS = Object.freeze([
+  "www.googleapis.com",
+  "gmail.googleapis.com",
+]);
+const GOOGLE_ALLOWED_HOSTS_SET = new Set(GOOGLE_ALLOWED_HOSTS);
 
 export const FORBIDDEN_CLI_ENV_VARS = Object.freeze([
   "PATH",
@@ -49,6 +76,27 @@ const CLI_NPM_PACKAGE_RE = /^(?:@[a-z0-9][a-z0-9._-]{0,63}\/)?[a-z0-9][a-z0-9._-
 const CLI_NPM_EXACT_VERSION_RE = /^[0-9]+\.[0-9]+\.[0-9]+$/;
 const CLI_NPM_INTEGRITY_RE = /^sha512-[A-Za-z0-9+/=]{86,90}$/;
 const CLI_AUTH_PREFIX_RE = /^[\x20-\x7E]{0,32}$/;
+const CLI_BASE_URL_FLAG_RE = /^--[a-z][a-z0-9_-]{0,61}$/;
+const HEADER_NAME_RE = /^[A-Za-z][A-Za-z0-9-]{0,63}$/;
+const REMOTE_MCP_TOOL_NAME_RE = /^[A-Za-z0-9_.:/-]{1,128}$/;
+const LICENSE_SPDX_RE = /^[A-Za-z0-9][A-Za-z0-9.+-]*(?: (?:OR|AND|WITH) [A-Za-z0-9][A-Za-z0-9.+-]*)*$/;
+const PAYMENT_ROUTE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const FORBIDDEN_PLATFORM_ACCOUNT_HEADERS = new Set([
+  "authorization",
+  "proxy-authorization",
+  "cookie",
+  "set-cookie",
+  "host",
+  "content-length",
+  "transfer-encoding",
+  "connection",
+  "te",
+  "trailer",
+  "upgrade",
+  "x-forwarded-for",
+  "x-forwarded-host",
+  "x-forwarded-proto",
+]);
 
 // Regla § 1.10 / ADR § 7: ningún plugin ejecuta IA por su cuenta.
 export const FORBIDDEN_AI_HOSTS = Object.freeze([
@@ -76,6 +124,7 @@ const FORBIDDEN_AI_SCOPE_PATTERNS = [
 
 const FORBIDDEN_INFERENCE_PATH_RE = /\/(?:v1\/)?credits\/inference(?:\/|$)/i;
 const SECRET_TEMPLATE_RE = /(?:\{\{[^}]*\}\}|\$\{[^}]*\})/;
+const CONFIG_PLACEHOLDER_RE = /\{config\.([a-z][a-z0-9_]*)\}/g;
 const IPV4_RE = /^(?:\d{1,3}\.){3}\d{1,3}$/;
 const DANIL_INTERNAL_HOST_RE = /(?:^|\.)danil\.(?:ai|app)$/i;
 
@@ -192,17 +241,22 @@ function hasUnsupportedRegexConstruct(pattern) {
   return false;
 }
 
-function validateBrokerRegex(pattern, label, errors) {
-  if (typeof pattern !== "string" || pattern.length === 0 || pattern.length > 256) {
+function validateSafeRegex(pattern, label, errors, { invalidCode, unsafeCode }) {
+  if (
+    typeof pattern !== "string" ||
+    pattern.length === 0 ||
+    pattern.length > 256 ||
+    /[\x00-\x1f\x7f]/.test(pattern)
+  ) {
     errors.push({
-      code: "cli_regex_invalid",
-      detail: `${label} debe ser una expresión regular no vacía de hasta 256 caracteres`,
+      code: invalidCode,
+      detail: `${label} debe ser una expresión regular no vacía de hasta 256 caracteres sin caracteres de control`,
     });
     return;
   }
   if (hasUnsupportedRegexConstruct(pattern)) {
     errors.push({
-      code: "cli_regex_unsafe",
+      code: unsafeCode,
       detail: `${label} no admite lookarounds, backreferences ni cuantificadores anidados: '${pattern}'`,
     });
     return;
@@ -211,10 +265,51 @@ function validateBrokerRegex(pattern, label, errors) {
     new RegExp(pattern);
   } catch {
     errors.push({
-      code: "cli_regex_invalid",
+      code: invalidCode,
       detail: `${label} no compila como RegExp válida: '${pattern}'`,
     });
   }
+}
+
+function validateBrokerRegex(pattern, label, errors) {
+  validateSafeRegex(pattern, label, errors, {
+    invalidCode: "cli_regex_invalid",
+    unsafeCode: "cli_regex_unsafe",
+  });
+}
+
+function isValidGenericPathPrefix(prefix) {
+  if (typeof prefix !== "string" || prefix.length === 0 || prefix.length > 256) return false;
+  if (!prefix.startsWith("/")) return false;
+  if (/[\x00-\x1f\x7f\s?#\\@;]/.test(prefix)) return false;
+  if (prefix.includes("//") || prefix.includes("..")) return false;
+  const rawSegments = prefix.split("/");
+  if (rawSegments.some((s) => s === "." || s === ".." || s.startsWith(".") || s.endsWith("."))) {
+    return false;
+  }
+  if (prefix.includes("%")) {
+    if (/%25|%2f|%5c|%2e|%3b|%3f|%23|%40|%20|%0[0-9a-f]|%1[0-9a-f]|%7f/i.test(prefix)) return false;
+    let decoded;
+    try {
+      decoded = decodeURIComponent(prefix);
+    } catch {
+      return false;
+    }
+    if (/[\x00-\x1f\x7f\s?#\\@;]/.test(decoded)) return false;
+    if (decoded.includes("//") || decoded.includes("..")) return false;
+    const decSegments = decoded.split("/");
+    if (decSegments.some((s) => s === "." || s === ".." || s.startsWith(".") || s.endsWith("."))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function isValidDeniedPathPrefix(prefix) {
+  if (typeof prefix !== "string" || prefix.length === 0 || prefix.length > 256) return false;
+  if (!prefix.startsWith("/")) return false;
+  if (/[\x00-\x1f\x7f]/.test(prefix)) return false;
+  return true;
 }
 
 function targetsInferencePath(...parts) {
@@ -234,6 +329,21 @@ function containsSecretTemplate(node) {
     );
   }
   return false;
+}
+
+function collectConfigPlaceholders(node, out = new Set()) {
+  if (typeof node === "string") {
+    for (const m of node.matchAll(CONFIG_PLACEHOLDER_RE)) out.add(m[1]);
+    return out;
+  }
+  if (Array.isArray(node)) {
+    for (const item of node) collectConfigPlaceholders(item, out);
+    return out;
+  }
+  if (node && typeof node === "object") {
+    for (const v of Object.values(node)) collectConfigPlaceholders(v, out);
+  }
+  return out;
 }
 
 function collectInputSchemaKeys(node, out = new Set()) {
@@ -387,6 +497,44 @@ export function validateExtensionManifest(manifest) {
     permHosts.add(validateDeclaredHost(rawHost, "permissions.hosts"));
   }
 
+  // Licencia opcional (p. ej. cumplimiento GPL con identificador SPDX y enlace HTTPS al código fuente)
+  if (manifest.license !== undefined) {
+    if (!manifest.license || typeof manifest.license !== "object" || Array.isArray(manifest.license)) {
+      errors.push({
+        code: "license_invalid",
+        detail: "license debe ser un objeto con spdx y source_url",
+      });
+    } else {
+      if (
+        typeof manifest.license.spdx !== "string" ||
+        manifest.license.spdx.length === 0 ||
+        manifest.license.spdx.length > 128 ||
+        !LICENSE_SPDX_RE.test(manifest.license.spdx)
+      ) {
+        errors.push({
+          code: "license_spdx_invalid",
+          detail: `license.spdx inválido: ${JSON.stringify(manifest.license.spdx)}`,
+        });
+      }
+      if (targetsInferencePath(manifest.license.source_url)) {
+        errors.push({
+          code: "ai_execution_forbidden",
+          detail: "license.source_url no puede apuntar a /v1/credits/inference",
+        });
+      }
+      const licenseHost = extractHttpsBaseUrlHost(manifest.license.source_url);
+      if (!licenseHost) {
+        errors.push({
+          code: "license_source_url_invalid",
+          detail:
+            "license.source_url exige URL HTTPS estándar sin userinfo, puerto no estándar, query ni fragment",
+        });
+      } else {
+        validateDeclaredHost(licenseHost, "license.source_url");
+      }
+    }
+  }
+
   const permScopes = manifest.permissions?.danil_scopes ?? [];
   for (const scope of permScopes) {
     if (FORBIDDEN_AI_SCOPE_PATTERNS.some((re) => re.test(scope))) {
@@ -402,6 +550,7 @@ export function validateExtensionManifest(manifest) {
   // Auth face
   const authIds = new Set();
   const authMap = new Map();
+  let hasGoogleProvider = false;
   for (const auth of manifest.auth ?? []) {
     if (authIds.has(auth.id)) {
       errors.push({ code: "auth_id_duplicate", detail: `auth.id duplicado: ${auth.id}` });
@@ -413,6 +562,60 @@ export function validateExtensionManifest(manifest) {
         code: "organization_oauth2_forbidden",
         detail: `auth '${auth.id}': publisher.tier=organization no puede declarar auth kind=oauth2 (proveedores OAuth reservados a first_party y verified)`,
       });
+    }
+    if (auth.kind === "platform_account") {
+      if (tier !== "first_party") {
+        errors.push({
+          code: "platform_account_only_first_party",
+          detail: `auth '${auth.id}': auth kind=platform_account está reservado a publisher.tier=first_party`,
+        });
+      }
+      if (typeof auth.provider !== "string" || auth.provider.trim().length === 0) {
+        errors.push({
+          code: "platform_account_provider_required",
+          detail: `auth '${auth.id}' (kind=platform_account) exige provider no vacío`,
+        });
+      }
+      if (typeof auth.account_header !== "string" || !HEADER_NAME_RE.test(auth.account_header)) {
+        errors.push({
+          code: "platform_account_header_invalid",
+          detail: `auth '${auth.id}' (kind=platform_account) exige account_header HTTP válido (p. ej. 'Stripe-Account')`,
+        });
+      } else if (FORBIDDEN_PLATFORM_ACCOUNT_HEADERS.has(auth.account_header.toLowerCase())) {
+        errors.push({
+          code: "platform_account_header_forbidden",
+          detail: `auth '${auth.id}' (kind=platform_account) no puede usar la cabecera prohibida '${auth.account_header}'`,
+        });
+      }
+      if (auth.slots !== undefined) {
+        errors.push({
+          code: "platform_account_slots_forbidden",
+          detail: `auth '${auth.id}' (kind=platform_account) no admite slots; la llave de plataforma vive exclusivamente en credentials`,
+        });
+      }
+    } else if (auth.account_header !== undefined) {
+      errors.push({
+        code: "auth_account_header_only_platform_account",
+        detail: `auth '${auth.id}': account_header solo está permitido en kind=platform_account`,
+      });
+    }
+    if (auth.provider === "google") {
+      hasGoogleProvider = true;
+      if (!Array.isArray(auth.scopes) || auth.scopes.length === 0) {
+        errors.push({
+          code: "google_scope_not_allowed",
+          detail: `auth '${auth.id}' (provider=google) exige declarar scopes de la lista cerrada`,
+        });
+      } else {
+        for (const s of auth.scopes) {
+          if (!GOOGLE_OAUTH_ALLOWED_SCOPES_SET.has(s)) {
+            errors.push({
+              code: "google_scope_not_allowed",
+              detail: `auth '${auth.id}' (provider=google) declara scope fuera de la lista cerrada: '${s}'`,
+            });
+          }
+        }
+      }
     }
     if (auth.kind === "danil") {
       if (!isCore) {
@@ -437,6 +640,17 @@ export function validateExtensionManifest(manifest) {
             detail: `scope '${s}' debe declararse también en permissions.danil_scopes`,
           });
         }
+      }
+    }
+  }
+
+  if (hasGoogleProvider) {
+    for (const host of permHosts) {
+      if (!GOOGLE_ALLOWED_HOSTS_SET.has(host)) {
+        errors.push({
+          code: "google_host_not_allowed",
+          detail: `plugin con provider=google solo admite hosts de Google (${GOOGLE_ALLOWED_HOSTS.join(", ")}); recibido: '${host}'`,
+        });
       }
     }
   }
@@ -482,7 +696,7 @@ export function validateExtensionManifest(manifest) {
     }
   }
 
-  // CLI face (genérica: binarios npm fijo o artefacto + broker HTTP local)
+  // CLI face (genérica: binarios npm fijo o artefacto + broker HTTP local, o binarios locales verificados sin broker con auth kind=none)
   if (Array.isArray(manifest.cli) && manifest.cli.length > 0) {
     if (tier !== "first_party" && tier !== "verified") {
       errors.push({
@@ -519,10 +733,10 @@ export function validateExtensionManifest(manifest) {
           code: "cli_auth_unknown",
           detail: `cli '${cliFace.id}' referencia auth inexistente '${cliFace.auth}'`,
         });
-      } else if (cliAuth.kind !== "oauth2" && cliAuth.kind !== "secret") {
+      } else if (cliAuth.kind !== "oauth2" && cliAuth.kind !== "secret" && cliAuth.kind !== "none") {
         errors.push({
           code: "cli_auth_kind_unsupported",
-          detail: `cli '${cliFace.id}' exige auth kind=oauth2 o secret (recibido: '${cliAuth.kind}')`,
+          detail: `cli '${cliFace.id}' exige auth kind=oauth2, secret o none (recibido: '${cliAuth.kind}')`,
         });
       } else if (
         cliAuth.kind === "oauth2" &&
@@ -559,6 +773,20 @@ export function validateExtensionManifest(manifest) {
             code: "cli_binary_source_ambiguous",
             detail: `cli '${cliFace.id}' binary '${bin.name}' no puede declarar npm y artifact a la vez`,
           });
+        }
+
+        if (cliAuth?.kind === "none") {
+          if (!bin.artifact && !bin.npm) {
+            errors.push({
+              code: "cli_binary_artifact_required",
+              detail: `cli '${cliFace.id}' binary '${bin.name}' con auth kind=none exige artifact verificado por SHA-256 en artifacts[] (o npm con integrity SRI sha512)`,
+            });
+          } else if (bin.npm && !bin.artifact && bin.npm.integrity === undefined) {
+            errors.push({
+              code: "cli_npm_integrity_required",
+              detail: `cli '${cliFace.id}' binary '${bin.name}' con auth kind=none exige npm.integrity SRI sha512 si usa paquete npm`,
+            });
+          }
         }
 
         if (bin.npm) {
@@ -614,6 +842,16 @@ export function validateExtensionManifest(manifest) {
         }
       }
 
+      if (cliAuth?.kind === "none") {
+        if (cliFace.broker !== undefined) {
+          errors.push({
+            code: "cli_broker_forbidden",
+            detail: `cli '${cliFace.id}' con auth kind=none no puede declarar broker`,
+          });
+        }
+        continue;
+      }
+
       const broker = cliFace.broker;
       if (!broker || typeof broker !== "object" || Array.isArray(broker)) {
         errors.push({
@@ -644,6 +882,26 @@ export function validateExtensionManifest(manifest) {
             detail: `host '${brokerHost}' de cli '${cliFace.id}' debe estar en permissions.hosts`,
           });
         }
+      }
+
+      const hasBaseUrlEnv = broker.base_url_env !== undefined;
+      const hasBaseUrlFlag = broker.base_url_flag !== undefined;
+      if (hasBaseUrlEnv && hasBaseUrlFlag) {
+        errors.push({
+          code: "cli_base_url_conflict",
+          detail: `cli '${cliFace.id}' broker no puede declarar base_url_env y base_url_flag a la vez`,
+        });
+      } else if (!hasBaseUrlEnv && !hasBaseUrlFlag) {
+        errors.push({
+          code: "cli_base_url_required",
+          detail: `cli '${cliFace.id}' broker exige exactamente uno de base_url_env o base_url_flag`,
+        });
+      }
+      if (hasBaseUrlFlag && (typeof broker.base_url_flag !== "string" || !CLI_BASE_URL_FLAG_RE.test(broker.base_url_flag))) {
+        errors.push({
+          code: "cli_base_url_flag_invalid",
+          detail: `cli '${cliFace.id}' broker.base_url_flag debe tener formato --<flag> sin espacios ni '=' (recibido: ${JSON.stringify(broker.base_url_flag)})`,
+        });
       }
 
       for (const [envField, envVal] of [
@@ -715,6 +973,7 @@ export function validateExtensionManifest(manifest) {
 
   // Servers
   const serverMap = new Map();
+  const permEffects = new Set(manifest.permissions?.effects ?? []);
   for (const srv of manifest.servers ?? []) {
     if (serverMap.has(srv.id)) {
       errors.push({ code: "server_id_duplicate", detail: `server.id duplicado: ${srv.id}` });
@@ -779,6 +1038,62 @@ export function validateExtensionManifest(manifest) {
       });
     }
 
+    if (srv.payment_tools !== undefined) {
+      if (srv.runtime !== "remote_mcp") {
+        errors.push({
+          code: "remote_mcp_payment_tools_only_remote_mcp",
+          detail: `server '${srv.id}': payment_tools solo está permitido en runtime=remote_mcp`,
+        });
+      }
+      if (!Array.isArray(srv.payment_tools) || srv.payment_tools.length > 64) {
+        errors.push({
+          code: "remote_mcp_payment_tools_invalid",
+          detail: `server '${srv.id}': payment_tools debe ser un arreglo de hasta 64 herramientas`,
+        });
+      } else {
+        const seenRemoteTools = new Set();
+        for (const item of srv.payment_tools) {
+          if (!item || typeof item !== "object" || Array.isArray(item)) {
+            errors.push({
+              code: "remote_mcp_payment_tools_invalid",
+              detail: `server '${srv.id}': entrada inválida en payment_tools`,
+            });
+            continue;
+          }
+          if (typeof item.name !== "string" || !REMOTE_MCP_TOOL_NAME_RE.test(item.name)) {
+            errors.push({
+              code: "remote_mcp_payment_tools_invalid",
+              detail: `server '${srv.id}': payment_tools[].name inválido: ${JSON.stringify(item.name)}`,
+            });
+          } else if (seenRemoteTools.has(item.name)) {
+            errors.push({
+              code: "remote_mcp_payment_tool_duplicate",
+              detail: `server '${srv.id}': payment_tools repite '${item.name}'`,
+            });
+          } else {
+            seenRemoteTools.add(item.name);
+          }
+          if (
+            typeof item.action !== "string" ||
+            item.action.length === 0 ||
+            item.action.length > 120 ||
+            /[\x00-\x1f\x7f]/.test(item.action)
+          ) {
+            errors.push({
+              code: "remote_mcp_payment_tools_invalid",
+              detail: `server '${srv.id}': payment_tools[].action inválido para '${item.name}'`,
+            });
+          }
+        }
+        if (srv.payment_tools.length > 0 && !permEffects.has("payment")) {
+          errors.push({
+            code: "tool_effect_not_in_permissions",
+            detail: `server '${srv.id}' declara payment_tools y exige 'payment' en permissions.effects`,
+          });
+        }
+      }
+    }
+
     if (srv.runtime === "local_stdio") {
       if (!srv.artifact) {
         errors.push({
@@ -836,7 +1151,6 @@ export function validateExtensionManifest(manifest) {
 
   // Tools
   const toolMap = new Map();
-  const permEffects = new Set(manifest.permissions?.effects ?? []);
   for (const tool of manifest.tools ?? []) {
     if (toolMap.has(tool.name)) {
       errors.push({ code: "tool_name_duplicate", detail: `tool duplicada: ${tool.name}` });
@@ -882,27 +1196,322 @@ export function validateExtensionManifest(manifest) {
       });
     }
 
-    if (tool.http_template) {
-      if (targetsInferencePath(tool.http_template.base_url, tool.http_template.path_template)) {
+    if (tool.http_template !== undefined) {
+      const tpl = tool.http_template;
+      if (!tpl || typeof tpl !== "object" || Array.isArray(tpl)) {
         errors.push({
-          code: "ai_execution_forbidden",
-          detail: `http_template de '${tool.name}' apunta a /v1/credits/inference`,
+          code: "http_template_invalid",
+          detail: `http_template de '${tool.name}' debe ser un objeto`,
         });
-      }
-      if (tool.http_template.base_url) {
-        const host = extractHttpsHost(tool.http_template.base_url);
-        if (!host) {
+      } else {
+        const hasFixedFields =
+          tpl.method !== undefined ||
+          tpl.path_template !== undefined ||
+          tpl.query_template !== undefined ||
+          tpl.body_template !== undefined ||
+          tpl.allowed_param_headers !== undefined;
+        const hasGenericFields =
+          tpl.allowed_methods !== undefined ||
+          tpl.path_prefix !== undefined ||
+          tpl.denied_path_prefixes !== undefined ||
+          tpl.denied_path_patterns !== undefined ||
+          tpl.derive_class_from_method !== undefined ||
+          tpl.payment_routes !== undefined;
+
+        if (targetsInferencePath(tpl.base_url, tpl.path_template, tpl.path_prefix)) {
           errors.push({
-            code: "tool_url_invalid",
-            detail: `http_template.base_url inválido en '${tool.name}'`,
+            code: "ai_execution_forbidden",
+            detail: `http_template de '${tool.name}' apunta a /v1/credits/inference`,
           });
-        } else {
-          validateDeclaredHost(host, `tool:${tool.name}`);
-          if (!permHosts.has(host)) {
+        }
+
+        if (hasFixedFields && hasGenericFields) {
+          errors.push({
+            code: "http_template_mode_conflict",
+            detail: `http_template de '${tool.name}' no puede mezclar modo plantilla fija (method/path_template) con modo API genérica (allowed_methods/path_prefix/denied_path_*)`,
+          });
+        } else if (!hasFixedFields && !hasGenericFields) {
+          errors.push({
+            code: "http_template_mode_missing",
+            detail: `http_template de '${tool.name}' debe declarar modo plantilla fija (method + path_template) o modo API genérica (allowed_methods + path_prefix)`,
+          });
+        }
+
+        if (tpl.auth_mode === "none" && tpl.auth_slot !== undefined) {
+          errors.push({
+            code: "http_template_auth_slot_conflict",
+            detail: `http_template de '${tool.name}' no puede declarar auth_slot con auth_mode='none'`,
+          });
+        }
+
+        if (hasGenericFields) {
+          if (tier !== "first_party" && tier !== "verified") {
             errors.push({
-              code: "host_not_in_permissions",
-              detail: `host '${host}' en tool '${tool.name}' debe estar en permissions.hosts`,
+              code: "organization_generic_http_api_forbidden",
+              detail: `tool '${tool.name}': modo API genérica en http_template solo está permitido en publisher.tier=first_party o verified`,
             });
+          }
+
+          const host = extractHttpsBaseUrlHost(tpl.base_url);
+          if (!host) {
+            errors.push({
+              code: "tool_url_invalid",
+              detail: `http_template.base_url inválido en '${tool.name}' (exige HTTPS estándar sin userinfo, puerto no estándar, query ni fragment)`,
+            });
+          } else {
+            validateDeclaredHost(host, `tool:${tool.name}`);
+            if (!permHosts.has(host)) {
+              errors.push({
+                code: "host_not_in_permissions",
+                detail: `host '${host}' en tool '${tool.name}' debe estar en permissions.hosts`,
+              });
+            }
+          }
+
+          const methodsValid =
+            Array.isArray(tpl.allowed_methods) &&
+            tpl.allowed_methods.length > 0 &&
+            tpl.allowed_methods.every(
+              (m) => typeof m === "string" && HTTP_TEMPLATE_ALLOWED_METHODS_SET.has(m),
+            ) &&
+            new Set(tpl.allowed_methods).size === tpl.allowed_methods.length;
+          if (!methodsValid) {
+            errors.push({
+              code: "http_template_allowed_methods_invalid",
+              detail: `http_template.allowed_methods de '${tool.name}' debe ser un arreglo no vacío y único de ${HTTP_TEMPLATE_ALLOWED_METHODS.join("|")}`,
+            });
+          }
+
+          if (!isValidGenericPathPrefix(tpl.path_prefix)) {
+            errors.push({
+              code: "http_template_path_prefix_invalid",
+              detail: `http_template.path_prefix inválido en '${tool.name}': debe iniciar con '/' sin '..', '.', '//', '?', '#', '@', ';', '\\\\', '%3b', '%25', espacios ni caracteres de control`,
+            });
+          }
+
+          if (
+            tpl.derive_class_from_method !== undefined &&
+            typeof tpl.derive_class_from_method !== "boolean"
+          ) {
+            errors.push({
+              code: "http_template_derive_class_invalid",
+              detail: `http_template.derive_class_from_method de '${tool.name}' debe ser booleano`,
+            });
+          }
+
+          const hasPaymentRoutes =
+            Array.isArray(tpl.payment_routes) && tpl.payment_routes.length > 0;
+
+          if (tpl.payment_routes !== undefined) {
+            if (tpl.derive_class_from_method !== true) {
+              errors.push({
+                code: "http_template_payment_routes_requires_derive_class",
+                detail: `tool '${tool.name}': payment_routes exige derive_class_from_method=true`,
+              });
+            }
+            if (!Array.isArray(tpl.payment_routes) || tpl.payment_routes.length > 64) {
+              errors.push({
+                code: "http_template_payment_routes_invalid",
+                detail: `http_template.payment_routes de '${tool.name}' debe ser un arreglo de hasta 64 reglas`,
+              });
+            } else {
+              const allowedMethodSet = new Set(
+                Array.isArray(tpl.allowed_methods) ? tpl.allowed_methods : [],
+              );
+              const seenPaymentRoutes = new Set();
+              for (const route of tpl.payment_routes) {
+                if (!route || typeof route !== "object" || Array.isArray(route)) {
+                  errors.push({
+                    code: "http_template_payment_routes_invalid",
+                    detail: `http_template.payment_routes de '${tool.name}' contiene entrada inválida`,
+                  });
+                  continue;
+                }
+                if (typeof route.method !== "string" || !PAYMENT_ROUTE_METHODS.has(route.method)) {
+                  errors.push({
+                    code: "http_template_payment_route_method_invalid",
+                    detail: `tool '${tool.name}': payment_routes solo admite POST|PUT|PATCH|DELETE (recibido: ${JSON.stringify(route.method)})`,
+                  });
+                } else if (allowedMethodSet.size > 0 && !allowedMethodSet.has(route.method)) {
+                  errors.push({
+                    code: "http_template_payment_route_method_not_allowed",
+                    detail: `tool '${tool.name}': payment_routes declara método '${route.method}' fuera de allowed_methods`,
+                  });
+                }
+                validateSafeRegex(
+                  route.path_pattern,
+                  `tool '${tool.name}' http_template.payment_routes.path_pattern`,
+                  errors,
+                  {
+                    invalidCode: "http_template_payment_route_pattern_invalid",
+                    unsafeCode: "http_template_payment_route_pattern_unsafe",
+                  },
+                );
+                if (typeof route.method === "string" && typeof route.path_pattern === "string") {
+                  const routeKey = `${route.method} ${route.path_pattern}`;
+                  if (seenPaymentRoutes.has(routeKey)) {
+                    errors.push({
+                      code: "http_template_payment_route_duplicate",
+                      detail: `tool '${tool.name}': payment_routes repite '${routeKey}'`,
+                    });
+                  } else {
+                    seenPaymentRoutes.add(routeKey);
+                  }
+                }
+              }
+            }
+          }
+
+          if (tpl.derive_class_from_method === true) {
+            if (hasPaymentRoutes) {
+              if (
+                tool.class !== "payment" ||
+                tool.axes?.effect !== "payment" ||
+                tool.axes?.governance !== "approval"
+              ) {
+                errors.push({
+                  code: "http_template_payment_routes_requires_approval",
+                  detail: `tool '${tool.name}': payment_routes exige class='payment', axes.effect='payment' y axes.governance='approval'`,
+                });
+              }
+            } else if (Array.isArray(tpl.allowed_methods) && tpl.allowed_methods.includes("DELETE")) {
+              if (
+                tool.class !== "destructive" ||
+                tool.axes?.effect !== "destructive" ||
+                tool.axes?.governance !== "approval"
+              ) {
+                errors.push({
+                  code: "http_template_delete_requires_destructive_approval",
+                  detail: `tool '${tool.name}': allowed_methods incluye DELETE y exige class='destructive', axes.effect='destructive' y axes.governance='approval'`,
+                });
+              }
+            } else if (
+              Array.isArray(tpl.allowed_methods) &&
+              tpl.allowed_methods.some((m) => m !== "GET") &&
+              tool.class === "read"
+            ) {
+              errors.push({
+                code: "http_template_derive_class_ceiling_mismatch",
+                detail: `tool '${tool.name}': derive_class_from_method con métodos mutantes no puede declarar class='read'`,
+              });
+            }
+
+            if (Array.isArray(tpl.allowed_methods)) {
+              if (tpl.allowed_methods.includes("GET") && !permEffects.has("read")) {
+                errors.push({
+                  code: "tool_effect_not_in_permissions",
+                  detail: `tool '${tool.name}' deriva effect 'read' (GET) y exige 'read' en permissions.effects`,
+                });
+              }
+              if (tpl.allowed_methods.some((m) => m !== "GET") && !permEffects.has("write")) {
+                errors.push({
+                  code: "tool_effect_not_in_permissions",
+                  detail: `tool '${tool.name}' deriva effect 'write' y exige 'write' en permissions.effects`,
+                });
+              }
+              if (hasPaymentRoutes && !permEffects.has("payment")) {
+                errors.push({
+                  code: "tool_effect_not_in_permissions",
+                  detail: `tool '${tool.name}' deriva effect 'payment' y exige 'payment' en permissions.effects`,
+                });
+              }
+            }
+          } else if (Array.isArray(tpl.allowed_methods) && tpl.allowed_methods.includes("DELETE")) {
+            if (
+              tool.class !== "destructive" ||
+              tool.axes?.effect !== "destructive" ||
+              tool.axes?.governance !== "approval"
+            ) {
+              errors.push({
+                code: "http_template_delete_requires_destructive_approval",
+                detail: `tool '${tool.name}': allowed_methods incluye DELETE y exige class='destructive', axes.effect='destructive' y axes.governance='approval'`,
+              });
+            }
+          }
+
+          if (tpl.denied_path_prefixes !== undefined) {
+            if (!Array.isArray(tpl.denied_path_prefixes) || tpl.denied_path_prefixes.length > 64) {
+              errors.push({
+                code: "http_template_denied_path_prefix_invalid",
+                detail: `http_template.denied_path_prefixes de '${tool.name}' debe ser un arreglo de hasta 64 prefijos`,
+              });
+            } else {
+              const seenPrefixes = new Set();
+              for (const prefix of tpl.denied_path_prefixes) {
+                if (!isValidDeniedPathPrefix(prefix) || seenPrefixes.has(prefix)) {
+                  errors.push({
+                    code: "http_template_denied_path_prefix_invalid",
+                    detail: `http_template.denied_path_prefixes de '${tool.name}' contiene prefijo inválido o duplicado: ${JSON.stringify(prefix)}`,
+                  });
+                } else {
+                  seenPrefixes.add(prefix);
+                }
+              }
+            }
+          }
+
+          if (tpl.denied_path_patterns !== undefined) {
+            if (!Array.isArray(tpl.denied_path_patterns) || tpl.denied_path_patterns.length > 32) {
+              errors.push({
+                code: "http_template_denied_path_pattern_invalid",
+                detail: `http_template.denied_path_patterns de '${tool.name}' debe ser un arreglo de hasta 32 expresiones regulares`,
+              });
+            } else {
+              const seenPatterns = new Set();
+              for (const pat of tpl.denied_path_patterns) {
+                if (typeof pat === "string" && seenPatterns.has(pat)) {
+                  errors.push({
+                    code: "http_template_denied_path_pattern_invalid",
+                    detail: `http_template.denied_path_patterns de '${tool.name}' repite patrón: '${pat}'`,
+                  });
+                } else {
+                  if (typeof pat === "string") seenPatterns.add(pat);
+                  validateSafeRegex(
+                    pat,
+                    `tool '${tool.name}' http_template.denied_path_patterns`,
+                    errors,
+                    {
+                      invalidCode: "http_template_denied_path_pattern_invalid",
+                      unsafeCode: "http_template_denied_path_pattern_unsafe",
+                    },
+                  );
+                }
+              }
+            }
+          }
+        } else if (tpl.base_url) {
+          const host = extractHttpsHost(tpl.base_url);
+          if (!host) {
+            errors.push({
+              code: "tool_url_invalid",
+              detail: `http_template.base_url inválido en '${tool.name}'`,
+            });
+          } else {
+            validateDeclaredHost(host, `tool:${tool.name}`);
+            if (!permHosts.has(host)) {
+              errors.push({
+                code: "host_not_in_permissions",
+                detail: `host '${host}' en tool '${tool.name}' debe estar en permissions.hosts`,
+              });
+            }
+          }
+        }
+
+        const configKeys = collectConfigPlaceholders(tpl);
+        if (configKeys.size > 0) {
+          const forbiddenInputKeys = new Set(["config"]);
+          for (const k of configKeys) {
+            forbiddenInputKeys.add(k);
+            forbiddenInputKeys.add(`config.${k}`);
+          }
+          for (const inputKey of collectInputSchemaKeys(tool.input_schema)) {
+            const lower = inputKey.toLowerCase();
+            if (lower.startsWith("config.") || forbiddenInputKeys.has(lower)) {
+              errors.push({
+                code: "tool_config_binding_in_input_schema",
+                detail: `tool '${tool.name}' no puede exponer '${inputKey}' en input_schema porque proviene de config de instalación`,
+              });
+            }
           }
         }
       }
@@ -1369,4 +1978,119 @@ export function validateExtensionManifest(manifest) {
   }
 
   return { ok: errors.length === 0, errors };
+}
+
+function isSafeRuntimeGenericPath(rawPath) {
+  if (typeof rawPath !== "string" || rawPath.length === 0 || rawPath.length > 2048) return null;
+  if (!rawPath.startsWith("/")) return null;
+  if (/[\x00-\x1f\x7f\s?#\\@;]/.test(rawPath)) return null;
+  if (rawPath.includes("//") || rawPath.includes("..")) return null;
+  const rawSegments = rawPath.split("/");
+  if (rawSegments.some((s) => s === "." || s === ".." || s.startsWith(".") || s.endsWith("."))) {
+    return null;
+  }
+  let decoded = rawPath;
+  if (rawPath.includes("%")) {
+    if (/%25|%2f|%5c|%2e|%3b|%3f|%23|%40|%20|%0[0-9a-f]|%1[0-9a-f]|%7f/i.test(rawPath)) return null;
+    try {
+      decoded = decodeURIComponent(rawPath);
+    } catch {
+      return null;
+    }
+    if (/[\x00-\x1f\x7f\s?#\\@;]/.test(decoded)) return null;
+    if (decoded.includes("//") || decoded.includes("..")) return null;
+    const decSegments = decoded.split("/");
+    if (decSegments.some((s) => s === "." || s === ".." || s.startsWith(".") || s.endsWith("."))) {
+      return null;
+    }
+  }
+  return { raw: rawPath, decoded, lower: decoded.toLowerCase() };
+}
+
+function matchesPrefixPath(candidate, prefix) {
+  if (candidate === prefix) return true;
+  const boundary = prefix.endsWith("/") ? prefix : `${prefix}/`;
+  return candidate.startsWith(boundary);
+}
+
+/**
+ * Deriva la clase efectiva en tiempo de ejecución para una herramienta en modo API genérica
+ * (`http_template` con `allowed_methods`, `path_prefix` y opcionalmente `derive_class_from_method` + `payment_routes`).
+ * Falla cerrado ante métodos no permitidos, path traversal/doble codificación y rutas denegadas.
+ */
+export function deriveGenericApiCallClass(httpTemplate, { method, path }) {
+  if (!httpTemplate || typeof httpTemplate !== "object" || !Array.isArray(httpTemplate.allowed_methods)) {
+    return { ok: false, code: "http_template_invalid" };
+  }
+  if (typeof method !== "string" || !httpTemplate.allowed_methods.includes(method)) {
+    return { ok: false, code: "method_not_allowed" };
+  }
+  const normalized = isSafeRuntimeGenericPath(path);
+  if (!normalized) {
+    return { ok: false, code: "path_invalid" };
+  }
+  const prefix = httpTemplate.path_prefix;
+  if (
+    typeof prefix !== "string" ||
+    !normalized.raw.startsWith(prefix) ||
+    !normalized.decoded.startsWith(prefix)
+  ) {
+    return { ok: false, code: "path_outside_prefix" };
+  }
+
+  for (const denied of httpTemplate.denied_path_prefixes ?? []) {
+    if (
+      matchesPrefixPath(normalized.raw, denied) ||
+      matchesPrefixPath(normalized.decoded, denied) ||
+      matchesPrefixPath(normalized.lower, denied.toLowerCase())
+    ) {
+      return { ok: false, code: "path_denied" };
+    }
+  }
+
+  for (const pat of httpTemplate.denied_path_patterns ?? []) {
+    const re = new RegExp(pat);
+    if (re.test(normalized.raw) || re.test(normalized.decoded) || re.test(normalized.lower)) {
+      return { ok: false, code: "path_denied" };
+    }
+  }
+
+  if (httpTemplate.derive_class_from_method !== true) {
+    return { ok: true, class: null, matched_payment_route: null };
+  }
+
+  if (method === "GET") {
+    return { ok: true, class: "read", matched_payment_route: null };
+  }
+
+  for (const route of httpTemplate.payment_routes ?? []) {
+    if (route.method !== method) continue;
+    const re = new RegExp(route.path_pattern);
+    if (re.test(normalized.raw) || re.test(normalized.decoded) || re.test(normalized.lower)) {
+      return { ok: true, class: "payment", matched_payment_route: route };
+    }
+  }
+
+  return { ok: true, class: "write", matched_payment_route: null };
+}
+
+/**
+ * Clasifica una herramienta expuesta por un servidor `remote_mcp` según `serverSpec.payment_tools`.
+ * - Si el nombre está en `payment_tools`: `class = "payment"`, `governance = "approval"`, `action` declarada.
+ * - Si no está en `payment_tools`: `class = "write"`, `governance = "free"`.
+ * Nota: la comprobación de deriva `tools_sha256` (`409 remote_mcp_tools_drifted` / `needs_review`)
+ * precede siempre a esta clasificación para reclasificar antes de exponer herramientas nuevas.
+ */
+export function classifyRemoteMcpTool(serverSpec, remoteToolName) {
+  if (!serverSpec || typeof serverSpec !== "object" || serverSpec.runtime !== "remote_mcp") {
+    return { ok: false, code: "remote_mcp_server_invalid" };
+  }
+  if (typeof remoteToolName !== "string" || !REMOTE_MCP_TOOL_NAME_RE.test(remoteToolName)) {
+    return { ok: false, code: "remote_mcp_tool_invalid" };
+  }
+  const match = (serverSpec.payment_tools ?? []).find((entry) => entry?.name === remoteToolName);
+  if (match) {
+    return { ok: true, class: "payment", governance: "approval", action: match.action };
+  }
+  return { ok: true, class: "write", governance: "free", action: null };
 }

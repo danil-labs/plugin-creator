@@ -25,10 +25,10 @@ Reference files live two folders up (`../..`) inside `danil-labs/plugin-creator`
    - `service-with-db`: standalone HTTPS service with its own tenant-isolated DB (`auth.kind: "danil"` with `aud: "ext:<id>"`, `events[]`).
    - `full-ui`: reviewed plugin with Level 1 `bridge` iframe screen, Level 2 `ui://` chat cards, skills, and connections.
 3. **Design all four fixed faces (+ optional Connections):**
-   - **Work:** `servers[]` (`servers[].auth` accepts one `auth[].id` or a non-empty unique array of alternatives), `tools[]` (descriptions ≤ 160 chars, enums/formats in `input_schema`; optional sorted unique `context_bindings` from `context-paths.v1.json` on `worker`/`service` servers only, never in `input_schema`), optional `skills[]`, `clis[]`, `artifacts[]`.
+   - **Work:** `servers[]` (`servers[].auth` accepts one `auth[].id` or a non-empty unique array of alternatives; `runtime: "remote_mcp"` servers may declare `payment_tools: [{ name, action }]` for money-moving tools), `tools[]` (descriptions ≤ 160 chars, enums/formats in `input_schema`; optional sorted unique `context_bindings` from `context-paths.v1.json` on `worker`/`service` servers only, never in `input_schema`; `first_party`/`verified` `http_template` tools may also use generic host-scoped API mode with `allowed_methods`, `path_prefix`, and optional `derive_class_from_method: true` + `payment_routes`), optional `skills[]`, `cli[]` (`broker` requires mutually exclusive `base_url_env` or `base_url_flag` for `oauth2`/`secret`), `clis[]`, `artifacts[]`.
    - **Channel:** `agent_connector` strictly a subset of `tools[]`, with `end_user_fields_untrusted: true`, conservative `max_calls_per_run`, and no `destructive` tools unless explicitly reviewed.
    - **UI:** `ui.screens[]` (forbidden for `tier: "organization"`) and `ui.chat[]`.
-   - **Auth:** at least one entry in `auth[]` (`danil`, `oauth2`, `secret`, or `none`). Never embed keys or `{{...}}` / `${...}` placeholders.
+   - **Auth:** at least one entry in `auth[]` (`danil`, `oauth2`, `secret`, `platform_account` (`first_party` only, with `provider` + safe `account_header`, no `slots`, forbidden in `cli[]`), or `none`). Never embed keys or `{{...}}` / `${...}` placeholders.
    - **Connections (optional):** `connections[]` referencing an `auth[].id`.
 4. **Place every tool on Base Danil axes:**
    - Required: `effect` (coherent with `class` and listed in `permissions.effects`) and `purpose` (`<manifest.id>:<action>`).

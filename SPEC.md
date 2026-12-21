@@ -26,9 +26,9 @@ Required top-level fields:
 | `scope` | `horizontal \| vertical` | Presentation scope (`horizontal` cross-domain vs `vertical` business domain) |
 | `display` | `{ name, summary, icon? }` | Localized text (`es` required, `en` optional, 1–240 chars each) |
 | `base` | `{ axes_version: 1 }` | Base Danil axes contract version |
-| `auth` | Non-empty array of `authMethod` | **Auth face** (at least one entry; use `kind: "none"` when unauthenticated) |
-| `servers` | Array of `serverSpec` | Execution endpoints/runtimes (`servers[].auth` accepts a single `auth[].id` or a non-empty unique array of alternative `auth[].id` values) |
-| `tools` | Array of `toolSpec` | Tool definitions projected to MCP, channel mini-MCP, CLI, and UI (`worker`/`service` tools may declare optional sorted, unique `context_bindings` from `context-paths.v1.json`, never in `input_schema`) |
+| `auth` | Non-empty array of `authMethod` | **Auth face** (at least one entry: `danil`, `oauth2`, `secret`, `platform_account` (`first_party` only, with `provider` + safe `account_header`, no `slots`, forbidden in `cli[]`), or `none`) |
+| `servers` | Array of `serverSpec` | Execution endpoints/runtimes (`servers[].auth` accepts a single `auth[].id` or a non-empty unique array of alternative `auth[].id` values; `runtime: "remote_mcp"` servers may declare optional `payment_tools: [{ name, action }]` to classify money-moving remote tools as `payment` + `approval` in live mode) |
+| `tools` | Array of `toolSpec` | Tool definitions projected to MCP, channel mini-MCP, CLI, and UI (`worker`/`service` tools may declare optional sorted, unique `context_bindings` from `context-paths.v1.json`, never in `input_schema`; `http_template` supports mutually exclusive fixed-template mode or, for `first_party`/`verified`, host-scoped generic API mode with `allowed_methods`, `path_prefix`, and optional `derive_class_from_method` + `payment_routes`) |
 | `agent_connector` | `{ tools[], descriptions?, constraints? }` | **Channel face**: mini-MCP subset for channel agents |
 | `ui` | `{ screens[], chat[] }` | **UI face**: Level 1 iframe screens and Level 2 `ui://` chat components |
 | `permissions` | `{ hosts[], danil_scopes[], data[], effects[] }` | Maximum permission ceiling requested by the plugin |
@@ -41,8 +41,10 @@ Optional top-level fields:
 | `removable` | boolean | Only `ai.danil.core` may declare `removable: false` |
 | `default_installed` | boolean | Whether newly provisioned eligible orgs include it by default |
 | `plan_minimum` | `free \| pro \| team \| enterprise` | First-party plugins other than `ai.danil.core` **MUST NOT** declare `free` |
+| `license` | `{ spdx, source_url }` | Optional SPDX license identifier and HTTPS source URL for distributed user-space binaries |
 | `skills` | Array of `{ path, title? }` | Agent Skills Markdown files bundled with the plugin |
-| `clis` | Array of `{ name, artifact, hosts? }` | Local CLI executables exposed to task agents with declared proxy hosts |
+| `cli` | Array of `cliFace` (`first_party` / `verified` only) | Generic local CLI face: pinned `npm` or SHA-256 `artifact` binaries with a local HTTP broker (`auth.kind` ∈ `{oauth2, secret}`, requiring mutually exclusive `broker.base_url_env` or `broker.base_url_flag`) or brokerless verified binaries (`auth.kind: "none"`) |
+| `clis` | Array of `{ name, artifact, hosts? }` | Legacy local CLI executables exposed to task agents with declared proxy hosts |
 | `artifacts` | Array of `{ id, version, targets }` | Content-addressed binary downloads (`https://` URL + 64-hex `sha256` per target triple) |
 | `connections` | Array of `{ id, kind, title, auth?, providers? }` | **Connections face** (optional): accounts, channels, or sites admins can connect |
 | `events` | Array of `{ type, description? }` | Normalized webhook events (`^ai\.danil\.extensions\.[a-z0-9_.-]+\.v[0-9]+$`) |
@@ -97,8 +99,20 @@ The validator emits stable machine-readable error codes identical to `danil-cont
 | `auth_id_duplicate` | Duplicate `auth[].id` |
 | `danil_auth_audience_mismatch` | Non-core `auth.kind = "danil"` does not set `audience: "ext:<manifest.id>"` |
 | `auth_scope_not_in_permissions` | Scope in `auth[].scopes` is missing from `permissions.danil_scopes` |
+| `platform_account_only_first_party` | `auth.kind = "platform_account"` declared by a non-`first_party` publisher |
+| `platform_account_provider_required` | `auth.kind = "platform_account"` omits a non-empty `provider` |
+| `platform_account_header_invalid` | `auth.kind = "platform_account"` omits or supplies an invalid HTTP `account_header` |
+| `platform_account_header_forbidden` | `auth.kind = "platform_account"` uses a reserved/hop-by-hop `account_header` (such as `Authorization`, `Cookie`, `Host`) |
+| `platform_account_slots_forbidden` | `auth.kind = "platform_account"` declares `slots` (platform credentials live exclusively in Danil Credentials) |
+| `auth_account_header_only_platform_account` | `account_header` declared on an `auth[]` entry whose `kind` is not `platform_account` |
 | `artifact_url_invalid` | Artifact target URL is not standard `https://` (port 443, no userinfo) |
-| `cli_artifact_unknown` | `clis[].artifact` references an unknown `artifacts[].id` |
+| `cli_artifact_unknown` | `cli[].binaries[].artifact` or `clis[].artifact` references an unknown `artifacts[].id` |
+| `cli_auth_kind_unsupported` | `cli[].auth` references an auth method whose `kind` is not `oauth2`, `secret`, or `none` (e.g. `platform_account` or `danil`) |
+| `cli_broker_required` | `cli[]` with `auth.kind` ∈ `{oauth2, secret}` omits `broker` |
+| `cli_broker_forbidden` | `cli[]` with `auth.kind = "none"` declares `broker` |
+| `cli_base_url_conflict` | `cli[].broker` declares both `base_url_env` and `base_url_flag` |
+| `cli_base_url_required` | `cli[].broker` omits both `base_url_env` and `base_url_flag` |
+| `cli_base_url_flag_invalid` | `cli[].broker.base_url_flag` does not match `^--[a-z][a-z0-9_-]{0,61}$` |
 | `connection_auth_unknown` | `connections[].auth` references an unknown `auth[].id` |
 | `server_id_duplicate` | Duplicate `servers[].id` |
 | `server_auth_unknown` | `servers[].auth` references an unknown `auth[].id` |
@@ -107,12 +121,31 @@ The validator emits stable machine-readable error codes identical to `danil-cont
 | `server_artifact_unknown` | `servers[].artifact` references an unknown `artifacts[].id` |
 | `organization_runtime_restricted` | `tier: "organization"` server uses a runtime outside `{http_template, remote_mcp}` |
 | `remote_mcp_url_required` | `runtime: "remote_mcp"` server omits `remote_url` |
+| `remote_mcp_payment_tools_only_remote_mcp` | `servers[].payment_tools` declared on a server whose `runtime` is not `remote_mcp` |
+| `remote_mcp_payment_tools_invalid` | `servers[].payment_tools` is not a valid array (≤ 64 items) of `{ name, action }` entries |
+| `remote_mcp_payment_tool_duplicate` | `servers[].payment_tools` repeats a tool `name` |
 | `server_url_invalid` | `base_url` or `remote_url` is not standard HTTPS |
 | `tool_name_duplicate` | Duplicate `tools[].name` |
 | `tool_server_unknown` | `tools[].server` references an unknown `servers[].id` |
 | `tool_auth_unknown` | `tools[].auth` references an unknown `auth[].id` |
 | `tool_meter_unknown` | `tools[].meter` or `axes.cost` references an unknown `billing.meters[].id` |
 | `tool_url_invalid` | `tools[].http_template.base_url` is not standard HTTPS |
+| `organization_generic_http_api_forbidden` | `tier: "organization"` declares generic host-scoped `http_template` mode (`allowed_methods`/`path_prefix`) |
+| `http_template_mode_conflict` | `tools[].http_template` mixes fixed-template fields (`method`/`path_template`) with generic API fields (`allowed_methods`/`path_prefix`/`derive_class_from_method`/`payment_routes`) |
+| `http_template_mode_missing` | `tools[].http_template` declares neither fixed-template fields nor generic API fields |
+| `http_template_allowed_methods_invalid` | Generic `http_template.allowed_methods` is empty, has duplicates, or contains an unsupported HTTP method |
+| `http_template_path_prefix_invalid` | Generic `http_template.path_prefix` fails path-safety rules (must start with `/`, no `..`, `.`, `//`, `?`, `#`, `@`, `;`, `\`, `%3b`, `%25`, spaces, or control chars) |
+| `http_template_derive_class_invalid` | `http_template.derive_class_from_method` is not a boolean |
+| `http_template_derive_class_ceiling_mismatch` | `derive_class_from_method: true` with mutating `allowed_methods` declares `tool.class: "read"` |
+| `http_template_payment_routes_requires_derive_class` | `http_template.payment_routes` declared without `derive_class_from_method: true` |
+| `http_template_payment_routes_invalid` | `http_template.payment_routes` is invalid (> 64 entries, malformed entry, or invalid/unsafe `path_pattern` regex) |
+| `http_template_payment_route_method_invalid` | `payment_routes[].method` is not in `{POST, PUT, PATCH, DELETE}` (e.g. `GET`) |
+| `http_template_payment_route_method_not_allowed` | `payment_routes[].method` is not listed in `http_template.allowed_methods` |
+| `http_template_payment_route_duplicate` | `http_template.payment_routes` repeats the same `method + path_pattern` entry |
+| `http_template_payment_routes_requires_approval` | Tool with `http_template.payment_routes` does not declare `class: "payment"`, `axes.effect: "payment"`, and `axes.governance: "approval"` |
+| `http_template_delete_requires_destructive_approval` | Generic `http_template` allows `DELETE` (without `payment_routes`) without `class: "destructive"`, `axes.effect: "destructive"`, and `axes.governance: "approval"` |
+| `http_template_denied_path_prefix_invalid` | `http_template.denied_path_prefixes` contains an invalid prefix |
+| `http_template_denied_path_pattern_invalid` | `http_template.denied_path_patterns` contains an invalid or unsafe RegExp pattern |
 | `tool_context_bindings_invalid` | `tools[].context_bindings` is not an array of string paths |
 | `tool_context_bindings_runtime_forbidden` | `tools[].context_bindings` declared on a server runtime other than `worker` or `service` |
 | `tool_context_bindings_not_unique` | `tools[].context_bindings` contains duplicate paths |

@@ -1,0 +1,57 @@
+{
+  "manifest_version": 1,
+  "id": "ai.danil.github",
+  "slug": "github",
+  "version": "1.0.0",
+  "publisher": { "id": "danil", "tier": "first_party" },
+  "scope": "horizontal",
+  "install_scope": "organization",
+  "removable": true,
+  "default_installed": false,
+  "plan_minimum": "pro",
+  "display": {
+    "name": { "es": "GitHub", "en": "GitHub" },
+    "summary": {
+      "es": "Conecta tu cuenta de GitHub mediante la GitHub App de Danil para consultar repositorios, issues y pull requests en modo de solo lectura vía el servidor MCP remoto oficial.",
+      "en": "Connect your GitHub account via Danil's GitHub App to read and query repositories, issues and pull requests through the official read-only remote MCP server."
+    },
+    "icon": "github"
+  },
+  "base": { "axes_version": 1 },
+  "auth": [
+    {
+      "id": "github_app",
+      "kind": "oauth2",
+      "provider": "github"
+    }
+  ],
+  "servers": [
+    {
+      "id": "github_mcp",
+      "runtime": "remote_mcp",
+      "auth": "github_app",
+      "remote_url": "https://api.githubcopilot.com/mcp/readonly"
+    }
+  ],
+  "tools": [],
+  "agent_connector": { "tools": [] },
+  "connections": [
+    {
+      "id": "github_account",
+      "kind": "oauth_account",
+      "title": { "es": "Cuenta de GitHub", "en": "GitHub account" },
+      "auth": "github_app",
+      "providers": ["github"]
+    }
+  ],
+  "ui": {
+    "screens": [],
+    "chat": []
+  },
+  "permissions": {
+    "hosts": ["api.githubcopilot.com", "api.github.com"],
+    "danil_scopes": [],
+    "data": ["org"],
+    "effects": ["read"]
+  }
+}

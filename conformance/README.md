@@ -4,7 +4,7 @@ This directory mirrors the normative conformance vectors and reference manifests
 
 ## Contents
 
-- `examples/` — valid reference manifests used as base fixtures for vector patching (`ai.danil.inventory.json`, `ai.danil.messaging.json`, `ai.danil.stripe.json`, `com.google.calendar.json`, `mx.cliente.erp.json`).
+- `examples/` — valid reference manifests used as base fixtures for vector patching (`ai.danil.cloudflare.json`, `ai.danil.github.json`, `ai.danil.gmail.json`, `ai.danil.google-calendar.json`, `ai.danil.google-drive.json`, `ai.danil.inventory.json`, `ai.danil.messaging.json`, `ai.danil.stripe.json`, `com.google.calendar.json`, `mx.cliente.erp.json`).
 - `vectors/manifests-v1.json` — valid, negative, and edge-case manifest vectors asserting strict acceptance and exact failure codes.
 - `vectors/axes-v1.json` — valid and invalid Base Danil tool-axes vectors asserting derived `runs_in` and exact error codes.
 

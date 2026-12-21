@@ -23,16 +23,19 @@ In Danil, everything falls into one of two categories:
 
 Every plugin declares **four fixed faces** in `extension.json`, even when a face is empty or dormant, plus one optional fifth face:
 
-### 2.1 Work face (`servers[]`, `tools[]`, `skills[]`, `clis[]`, `artifacts[]`)
+### 2.1 Work face (`servers[]`, `tools[]`, `skills[]`, `cli[]`, `clis[]`, `artifacts[]`)
 
 Everything used by task agents (and by people invoking tools directly):
 
-- `servers[]` declares **how** tools execute (`http_template`, `remote_mcp`, `service`, `worker`, `local_stdio`, `danil_api`). Each server's `auth` field accepts either a single `auth[].id` string or a non-empty unique array of alternative `auth[].id` values when a server supports multiple authentication methods (for example OAuth2 or a restricted API key).
+- `servers[]` declares **how** tools execute (`http_template`, `remote_mcp`, `service`, `worker`, `local_stdio`, `danil_api`).
+  - Each server's `auth` field accepts either a single `auth[].id` string or a non-empty unique array of alternative `auth[].id` values when a server supports multiple authentication methods (for example OAuth2, a platform account, or a restricted API key).
+  - Servers with `runtime: "remote_mcp"` may declare optional `payment_tools: [{ name, action }]` to identify remote tools that move money. Listed tools resolve to `class: "payment"` with `governance: "approval"` in live mode (requiring `"payment"` in `permissions.effects`); unlisted remote tools default to `write`, and any change in remote `tools/list` triggers `409 remote_mcp_tools_drifted` / `needs_review` so new or renamed tools are reclassified before exposure.
 - `tools[]` declares each tool's schema, operation class (`read`, `write`, `payment`, `destructive`), idempotency, short `description` (≤ 160 characters), optional `help` (≤ 4 KiB), and Base Danil `axes`.
   - Keep `description` crisp and push enum values and formats into `input_schema`. Short descriptions keep MCP `tools/list` payloads compact across all installed plugins.
   - Tools backed by `worker` or `service` servers may also declare optional `context_bindings`: a unique, lexicographically sorted array of paths from the mirrored `context-paths.v1.json` registry (for example `["contact.id", "conversation.id"]`) whose `allowed_classes` include `tool.class`. Bound context values are injected by the runtime and **must never** appear in `input_schema`.
+  - Tools backed by `http_template` support two mutually exclusive modes: fixed-template mode (`method` + `base_url` + `path_template`) for all tiers, or host-scoped generic API mode (`base_url` + `allowed_methods` + `path_prefix`, reserved for `first_party` and `verified`). Generic API tools may set `derive_class_from_method: true` to classify each request at runtime (`GET` → `read`, paths matching `payment_routes` → `payment`, all other methods → `write`). Declaring `payment_routes` requires `derive_class_from_method: true`, `class: "payment"`, `axes.effect: "payment"`, `axes.governance: "approval"`, and `"payment"` in `permissions.effects`.
 - `skills[]` bundles Markdown Agent Skills (`SKILL.md`) that teach task agents *how* to combine the plugin's tools well.
-- `clis[]` and `artifacts[]` ship local binaries and CLIs for `local_stdio` plugins, pinned by target triple and `sha256`.
+- `cli[]` (`first_party` and `verified` only), legacy `clis[]`, and `artifacts[]` ship local binaries and CLIs pinned by target triple + `sha256` or exact `npm` version.
 
 ### 2.2 Channel face (`agent_connector`)
 
@@ -60,7 +63,7 @@ Two UI levels with different trust boundaries:
 
 ### 2.4 Auth face (`auth[]`)
 
-Declares how the plugin authenticates. Every manifest must include at least one entry in `auth[]` (use `{ "id": "none", "kind": "none" }` if unauthenticated). See [§ 4](#4-authentication-and-local-execution-with-proxy) for all four methods plus local proxy execution.
+Declares how the plugin authenticates. Every manifest must include at least one entry in `auth[]` (use `{ "id": "none", "kind": "none" }` if unauthenticated). See [§ 4](#4-authentication-and-local-execution-with-proxy) for all five methods (`oauth2`, `secret`, `danil`, `platform_account`, and `none`) plus local proxy/broker execution.
 
 ### 2.5 Connections face (`connections[]`, optional)
 
@@ -151,13 +154,31 @@ Use for standalone plugin backends (`runtime: "service"` or `worker`) that trust
 - Your backend verifies the JWT signature using Danil's JWKS, verifies `aud === "ext:<your-plugin-id>"`, enforces `scopes`, and isolates tenant data by the `org` claim. Your backend never sees the user's primary login token.
 - Core platform services reject `aud: ext:*` tokens, and a leaked token for plugin A is rejected by plugin B.
 
-### 4.4 `kind: "none"`
+### 4.4 `kind: "platform_account"` (`first_party` only)
+
+Use for Danil first-party integrations where Danil operates a platform credential in Danil Credentials and scopes each outbound request to an organization's connected account via a dedicated header (for example Stripe Connect):
+
+```json
+{
+  "id": "stripe_connect",
+  "kind": "platform_account",
+  "provider": "stripe-connect",
+  "account_header": "Stripe-Account"
+}
+```
+
+- Reserved for `publisher.tier: "first_party"` (`platform_account_only_first_party`).
+- Requires a non-empty `provider` and a valid non-reserved `account_header` (hop-by-hop and auth headers like `Authorization`, `Cookie`, and `Host` are rejected).
+- `slots` is forbidden (`platform_account_slots_forbidden`): the platform key lives exclusively in Danil Credentials.
+- Cannot be referenced by `cli[]` (`cli_auth_kind_unsupported`).
+
+### 4.5 `kind: "none"`
 
 Use for offline local tools or public unauthenticated endpoints.
 
-### 4.5 Alternative auth methods on a server (`servers[].auth`)
+### 4.6 Alternative auth methods on a server (`servers[].auth`)
 
-When a server can authenticate with more than one method declared in `auth[]` (for example an OAuth2 app or a static restricted API key), set `servers[].auth` to a non-empty array of unique `auth[].id` strings:
+When a server can authenticate with more than one method declared in `auth[]` (for example an OAuth2 app, a platform account, or a static restricted API key), set `servers[].auth` to a non-empty array of unique `auth[].id` strings:
 
 ```json
 {
@@ -170,17 +191,20 @@ When a server can authenticate with more than one method declared in `auth[]` (f
 
 Pair each entry with a `connections[]` item if organization admins can choose which credential to connect. A single string (`"auth": "payments_oauth"`) remains valid and backwards-compatible.
 
-### 4.6 Local execution with proxy (`local_stdio` and `clis[]`)
+### 4.7 Local execution with proxy and CLI broker (`local_stdio`, `cli[]`, and `clis[]`)
 
 When a plugin runs locally on a user's machine or workspace VM:
 
 1. **No long-lived secrets on disk or in agent env vars.** The agent and CLI never receive static third-party keys or refresh tokens.
-2. **Declared hosts on every CLI.** List every outbound hostname in `clis[].hosts` and in `permissions.hosts`.
-3. **Local proxy enforcement.** Outbound calls from local plugin CLIs route through Danil's local proxy, which:
-   - enforces the declared host allowlist,
+2. **Generic `cli[]` face (`first_party` and `verified`):**
+   - For `auth.kind: "oauth2"` or `"secret"`, declare a local HTTP `broker` (`upstream_base_url`, `token_env`, plus **exactly one** mutually exclusive broker URL injector: `base_url_env` for CLIs that read an environment variable, or `base_url_flag` such as `"--api-base"` for CLIs that accept a `--<flag>` argument). Declaring both fails with `cli_base_url_conflict`; declaring neither fails with `cli_base_url_required`.
+   - For `auth.kind: "none"`, omit `broker` (`cli_broker_forbidden`) and pin every binary to a SHA-256 `artifact` or an `npm` package with exact version and `sha512` `integrity`.
+3. **Declared hosts on every CLI.** List every outbound hostname in `cli[].broker.upstream_base_url`, `clis[].hosts`, and `permissions.hosts`.
+4. **Local proxy enforcement.** Outbound calls from local plugin CLIs route through Danil's local proxy/broker, which:
+   - enforces the declared host allowlist and denied path rules,
    - obtains short-lived tokens from Danil Credentials (never exposing long-lived credentials to the CLI process), and
    - observes what was **performed** (tool, axes, status, latency — never arguments or payload content) for consolidated audit.
-4. **Content-addressed artifacts.** Every binary in `artifacts[]` is fetched over HTTPS and verified against its pinned `sha256` before launch.
+5. **Content-addressed artifacts.** Every binary in `artifacts[]` is fetched over HTTPS and verified against its pinned `sha256` before launch.
 
 ---
 

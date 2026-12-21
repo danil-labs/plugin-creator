@@ -1,0 +1,104 @@
+{
+  "manifest_version": 1,
+  "id": "ai.danil.gmail",
+  "slug": "gmail",
+  "version": "1.0.0",
+  "publisher": { "id": "danil", "tier": "first_party" },
+  "scope": "horizontal",
+  "install_scope": "organization",
+  "removable": true,
+  "default_installed": false,
+  "plan_minimum": "pro",
+  "display": {
+    "name": { "es": "Gmail", "en": "Gmail" },
+    "summary": {
+      "es": "Envía correos electrónicos desde la cuenta de Gmail conectada con el alcance mínimo gmail.send.",
+      "en": "Send emails from your connected Gmail account using the minimal gmail.send scope."
+    },
+    "icon": "mail"
+  },
+  "base": { "axes_version": 1 },
+  "auth": [
+    {
+      "id": "google",
+      "kind": "oauth2",
+      "provider": "google",
+      "scopes": [
+        "openid",
+        "email",
+        "https://www.googleapis.com/auth/gmail.send"
+      ]
+    }
+  ],
+  "servers": [
+    {
+      "id": "gmail_api",
+      "runtime": "http_template",
+      "auth": "google",
+      "base_url": "https://gmail.googleapis.com"
+    }
+  ],
+  "tools": [
+    {
+      "name": "send_message",
+      "server": "gmail_api",
+      "class": "write",
+      "idempotent": false,
+      "http_template": {
+        "method": "POST",
+        "base_url": "https://gmail.googleapis.com",
+        "path_template": "/gmail/v1/users/me/messages/send",
+        "auth_mode": "connection",
+        "body_template": {
+          "raw": "{raw}",
+          "threadId": "{thread_id}"
+        }
+      },
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "external_send",
+        "data": ["contacts_personal", "org"],
+        "data_at": "third_party",
+        "purpose": "ai.danil.gmail:send_message"
+      },
+      "description": "Envía un correo electrónico RFC 2822 codificado en base64url desde la cuenta de Gmail conectada.",
+      "input_schema": {
+        "type": "object",
+        "required": ["raw"],
+        "properties": {
+          "raw": { "type": "string", "minLength": 1, "maxLength": 65536 },
+          "thread_id": { "type": "string", "minLength": 1, "maxLength": 128 }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "agent_connector": {
+    "tools": []
+  },
+  "connections": [
+    {
+      "id": "google_account",
+      "kind": "oauth_account",
+      "title": { "es": "Cuenta de Google", "en": "Google account" },
+      "auth": "google",
+      "providers": ["google"]
+    }
+  ],
+  "events": [
+    {
+      "type": "ai.danil.extensions.gmail.message.received.v1",
+      "description": "Aviso de nuevo mensaje en Gmail (solo identificadores, sin contenido)."
+    }
+  ],
+  "ui": {
+    "screens": [],
+    "chat": []
+  },
+  "permissions": {
+    "hosts": ["gmail.googleapis.com"],
+    "danil_scopes": [],
+    "data": ["contacts_personal", "org"],
+    "effects": ["external_send"]
+  }
+}

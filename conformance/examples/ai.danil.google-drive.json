@@ -1,0 +1,182 @@
+{
+  "manifest_version": 1,
+  "id": "ai.danil.google-drive",
+  "slug": "google-drive",
+  "version": "1.0.0",
+  "publisher": { "id": "danil", "tier": "first_party" },
+  "scope": "horizontal",
+  "install_scope": "organization",
+  "removable": true,
+  "default_installed": false,
+  "plan_minimum": "pro",
+  "display": {
+    "name": { "es": "Google Drive", "en": "Google Drive" },
+    "summary": {
+      "es": "Lista, consulta metadatos y crea archivos visibles en Google Drive con el alcance mínimo drive.file.",
+      "en": "List, inspect metadata and create accessible files in Google Drive using the minimal drive.file scope."
+    },
+    "icon": "hard-drive"
+  },
+  "base": { "axes_version": 1 },
+  "auth": [
+    {
+      "id": "google",
+      "kind": "oauth2",
+      "provider": "google",
+      "scopes": [
+        "openid",
+        "email",
+        "https://www.googleapis.com/auth/drive.file"
+      ]
+    }
+  ],
+  "servers": [
+    {
+      "id": "google_drive_api",
+      "runtime": "http_template",
+      "auth": "google",
+      "base_url": "https://www.googleapis.com"
+    }
+  ],
+  "tools": [
+    {
+      "name": "list_files",
+      "server": "google_drive_api",
+      "class": "read",
+      "idempotent": true,
+      "http_template": {
+        "method": "GET",
+        "base_url": "https://www.googleapis.com",
+        "path_template": "/drive/v3/files",
+        "auth_mode": "connection",
+        "query_template": {
+          "q": "{q}",
+          "pageSize": "{page_size}",
+          "pageToken": "{page_token}",
+          "fields": "{fields}",
+          "orderBy": "{order_by}"
+        }
+      },
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "read",
+        "data": ["files"],
+        "data_at": "third_party",
+        "purpose": "ai.danil.google-drive:list_files"
+      },
+      "description": "Lista archivos accesibles por Danil en Google Drive.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "q": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "page_size": { "type": "integer", "minimum": 1, "maximum": 100 },
+          "page_token": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "fields": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "order_by": { "type": "string", "minLength": 1, "maxLength": 128 }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_file",
+      "server": "google_drive_api",
+      "class": "read",
+      "idempotent": true,
+      "http_template": {
+        "method": "GET",
+        "base_url": "https://www.googleapis.com",
+        "path_template": "/drive/v3/files/{file_id}",
+        "auth_mode": "connection",
+        "query_template": {
+          "fields": "{fields}"
+        }
+      },
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "read",
+        "data": ["files"],
+        "data_at": "third_party",
+        "purpose": "ai.danil.google-drive:get_file"
+      },
+      "description": "Obtiene los metadatos de un archivo accesible en Google Drive por identificador.",
+      "input_schema": {
+        "type": "object",
+        "required": ["file_id"],
+        "properties": {
+          "file_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "fields": { "type": "string", "minLength": 1, "maxLength": 512 }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_file",
+      "server": "google_drive_api",
+      "class": "write",
+      "idempotent": false,
+      "http_template": {
+        "method": "POST",
+        "base_url": "https://www.googleapis.com",
+        "path_template": "/drive/v3/files",
+        "auth_mode": "connection",
+        "body_template": {
+          "name": "{name}",
+          "mimeType": "{mime_type}",
+          "parents": "{parents}",
+          "description": "{description}"
+        }
+      },
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "write",
+        "data": ["files"],
+        "data_at": "third_party",
+        "purpose": "ai.danil.google-drive:create_file"
+      },
+      "description": "Crea un archivo o carpeta en Google Drive con sus metadatos.",
+      "input_schema": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 256 },
+          "mime_type": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "parents": {
+            "type": "array",
+            "maxItems": 10,
+            "items": { "type": "string", "minLength": 1, "maxLength": 128 }
+          },
+          "description": { "type": "string", "maxLength": 2000 }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "agent_connector": {
+    "tools": []
+  },
+  "connections": [
+    {
+      "id": "google_account",
+      "kind": "oauth_account",
+      "title": { "es": "Cuenta de Google", "en": "Google account" },
+      "auth": "google",
+      "providers": ["google"]
+    }
+  ],
+  "events": [
+    {
+      "type": "ai.danil.extensions.google-drive.file.changed.v1",
+      "description": "Aviso de cambio en un archivo visible de Google Drive (solo identificadores, sin contenido)."
+    }
+  ],
+  "ui": {
+    "screens": [],
+    "chat": []
+  },
+  "permissions": {
+    "hosts": ["www.googleapis.com"],
+    "danil_scopes": [],
+    "data": ["files"],
+    "effects": ["read", "write"]
+  }
+}

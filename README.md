@@ -14,10 +14,10 @@ In Danil, there are only **Core** (`ai.danil.core`) and **plugins**, and both ar
 
 | Face | Who uses it | Manifest fields | Can be empty? |
 |---|---|---|---|
-| **Work** | Task agents (CLI / MCP / skills) | `servers[]`, `tools[]`, `skills[]`, `clis[]`, `artifacts[]` | Yes |
+| **Work** | Task agents (CLI / MCP / skills) | `servers[]`, `tools[]`, `skills[]`, `cli[]`, `clis[]`, `artifacts[]` | Yes |
 | **Channel** | Channel agents (automated customer inbox) | `agent_connector` (mini-MCP subset) | Dormant when the org has no channel agent |
 | **UI** | People (Desk, Web, Mobile) | `ui.screens[]` (Level 1 iframe) and `ui.chat[]` (Level 2 `ui://` components) | Yes |
-| **Auth** | Everyone | `auth[]` (`danil`, `oauth2`, `secret`, or `none`) | No (at least one entry, e.g. `none`) |
+| **Auth** | Everyone | `auth[]` (`danil`, `oauth2`, `secret`, `platform_account` (`first_party` only), or `none`) | No (at least one entry, e.g. `none`) |
 | **Connections** *(optional)* | Organization admins | `connections[]` (external accounts, channels, sites) | Yes |
 
 ## Key invariants enforced by the validator
