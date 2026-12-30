@@ -27,6 +27,27 @@
         "openid",
         "email",
         "https://www.googleapis.com/auth/drive.file"
+      ],
+      "permissions": [
+        {
+          "scopes": [
+            "https://www.googleapis.com/auth/drive.file"
+          ],
+          "label": {
+            "es": "Crear archivos en tu Drive y abrir solo los que crees o elijas con Danil",
+            "en": "Create files in your Drive and open only the ones you create or choose with Danil"
+          }
+        },
+        {
+          "scopes": [
+            "openid",
+            "email"
+          ],
+          "label": {
+            "es": "Saber qué cuenta de Google conectaste",
+            "en": "Know which Google account you connected"
+          }
+        }
       ]
     }
   ],

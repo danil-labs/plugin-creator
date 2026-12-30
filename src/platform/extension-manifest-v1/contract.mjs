@@ -40,6 +40,121 @@ export const HTTP_TEMPLATE_ALLOWED_METHODS = Object.freeze([
 ]);
 const HTTP_TEMPLATE_ALLOWED_METHODS_SET = new Set(HTTP_TEMPLATE_ALLOWED_METHODS);
 
+export const APPROVAL_KINDS = Object.freeze(["delete", "send", "money", "install_plugin"]);
+const APPROVAL_KINDS_SET = new Set(APPROVAL_KINDS);
+
+export const DELETE_VERBS = Object.freeze([
+  "delete",
+  "remove",
+  "purge",
+  "destroy",
+  "drop",
+  "wipe",
+  "revoke",
+]);
+const DELETE_VERB_SET = new Set(DELETE_VERBS);
+
+const APPROVAL_TEXT_MAX_LENGTH = 160;
+const APPROVAL_CONTROL_OR_NEWLINE_RE = /[\r\n\x00-\x1f\x7f]/;
+const APPROVAL_OBJECT_TYPE_RE = /^[a-z][a-z0-9_-]{0,63}$/;
+const APPROVAL_ARG_PATH_RE = /^arguments\.[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/;
+const APPROVAL_ALLOWED_VAR_RE =
+  /^(?:arguments\.[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*|object\.[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*|workspace\.name|organization\.name)$/;
+const APPROVAL_ALLOWED_KEYS = new Set(["kind", "title", "where", "loses", "object"]);
+
+/**
+ * Una herramienta es de PELIGRO si `class` es `destructive` o `payment`,
+ * o si `axes.governance` es `approval`.
+ */
+export function isDangerTool(tool) {
+  return (
+    tool?.class === "destructive" ||
+    tool?.class === "payment" ||
+    tool?.axes?.governance === "approval"
+  );
+}
+
+/**
+ * Detecta verbos de borrado (`delete|remove|purge|destroy|drop|wipe|revoke`)
+ * en nombres de herramientas o `remote_tool` (snake_case, kebab-case, camelCase o con delimitadores).
+ */
+export function hasDeleteVerb(identifier) {
+  if (typeof identifier !== "string" || identifier.length === 0) return false;
+  const tokens = identifier
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  return tokens.some((tok) => DELETE_VERB_SET.has(tok));
+}
+
+/**
+ * Valida las variables de plantilla `{ruta.punto}` en textos de `tool.approval`.
+ * Solo se admiten `arguments.*`, `object.*`, `workspace.name` y `organization.name`;
+ * cualquier otra variable o llave desbalanceada se rechaza.
+ */
+export function validateApprovalTemplateVars(text) {
+  if (typeof text !== "string") return { ok: false, invalid: ["<non-string>"] };
+  const invalid = [];
+  const stripped = text.replace(/\{([^{}]*)\}/g, (_match, expr) => {
+    if (!APPROVAL_ALLOWED_VAR_RE.test(expr)) {
+      invalid.push(expr);
+    }
+    return "";
+  });
+  if (stripped.includes("{") || stripped.includes("}")) {
+    invalid.push("unbalanced_braces");
+  }
+  return { ok: invalid.length === 0, invalid };
+}
+
+function validateApprovalLocalizedField(val, label, errors) {
+  if (!val || typeof val !== "object" || Array.isArray(val)) {
+    errors.push({
+      code: "tool_approval_text_invalid",
+      detail: `${label} debe ser un objeto localizedText { es, en? }`,
+    });
+    return;
+  }
+  for (const key of Object.keys(val)) {
+    if (key !== "es" && key !== "en") {
+      errors.push({
+        code: "tool_approval_text_invalid",
+        detail: `${label} solo admite claves 'es' y 'en' (recibido: '${key}')`,
+      });
+    }
+  }
+  if (typeof val.es !== "string") {
+    errors.push({
+      code: "tool_approval_text_invalid",
+      detail: `${label}.es es obligatorio y debe ser texto plano`,
+    });
+  }
+  for (const locale of ["es", "en"]) {
+    if (val[locale] === undefined) continue;
+    const text = val[locale];
+    if (
+      typeof text !== "string" ||
+      text.length === 0 ||
+      [...text].length > APPROVAL_TEXT_MAX_LENGTH ||
+      APPROVAL_CONTROL_OR_NEWLINE_RE.test(text)
+    ) {
+      errors.push({
+        code: "tool_approval_text_invalid",
+        detail: `${label}.${locale} debe ser texto plano de 1..${APPROVAL_TEXT_MAX_LENGTH} caracteres sin saltos de línea ni controles`,
+      });
+      continue;
+    }
+    const tplCheck = validateApprovalTemplateVars(text);
+    if (!tplCheck.ok) {
+      errors.push({
+        code: "tool_approval_template_var_forbidden",
+        detail: `${label}.${locale} contiene variables de plantilla no permitidas (${tplCheck.invalid.join(", ")}); solo se admiten arguments.*, object.*, workspace.name y organization.name`,
+      });
+    }
+  }
+}
+
 // Regla Google OAuth (propuesta 2026-12-19-plugins-google § 3.1 y § 4): lista cerrada de scopes mínimos y hosts permitidos.
 export const GOOGLE_OAUTH_ALLOWED_SCOPES = Object.freeze([
   "openid",
@@ -69,13 +184,56 @@ export const FORBIDDEN_CLI_ENV_VARS = Object.freeze([
   "USER",
   "DANIL_MCP_KEY",
   "DANIL_AUTH_SOCKET",
+  "GIT_CONFIG_COUNT",
+  "GIT_ASKPASS",
+  "GIT_SSH_COMMAND",
+  "GIT_EXEC_PATH",
+  "SSH_ASKPASS",
+  "HTTP_PROXY",
+  "HTTPS_PROXY",
+  "ALL_PROXY",
+  "NO_PROXY",
 ]);
 
 const FORBIDDEN_CLI_ENV_SET = new Set(FORBIDDEN_CLI_ENV_VARS);
+const FORBIDDEN_CLI_STRIP_ENV_SET = new Set([
+  "PATH",
+  "LD_PRELOAD",
+  "LD_LIBRARY_PATH",
+  "DYLD_INSERT_LIBRARIES",
+  "DYLD_LIBRARY_PATH",
+  "NODE_OPTIONS",
+  "HOME",
+  "SHELL",
+  "USER",
+  "DANIL_MCP_KEY",
+  "DANIL_AUTH_SOCKET",
+]);
+
+function isForbiddenCliInjectEnvVar(envName) {
+  const upper = envName.toUpperCase();
+  return (
+    FORBIDDEN_CLI_ENV_SET.has(upper) ||
+    upper.startsWith("GIT_") ||
+    upper.startsWith("DANIL_") ||
+    upper.startsWith("SELDON_")
+  );
+}
+
+function isForbiddenCliStripEnvVar(envName) {
+  const upper = envName.toUpperCase();
+  return (
+    FORBIDDEN_CLI_STRIP_ENV_SET.has(upper) ||
+    upper.startsWith("GIT_") ||
+    upper.startsWith("DANIL_") ||
+    upper.startsWith("SELDON_")
+  );
+}
 const CLI_NPM_PACKAGE_RE = /^(?:@[a-z0-9][a-z0-9._-]{0,63}\/)?[a-z0-9][a-z0-9._-]{0,127}$/;
 const CLI_NPM_EXACT_VERSION_RE = /^[0-9]+\.[0-9]+\.[0-9]+$/;
 const CLI_NPM_INTEGRITY_RE = /^sha512-[A-Za-z0-9+/=]{86,90}$/;
 const CLI_AUTH_PREFIX_RE = /^[\x20-\x7E]{0,32}$/;
+const CLI_AUTH_BASIC_USERNAME_RE = /^[A-Za-z0-9._-]{1,64}$/;
 const CLI_BASE_URL_FLAG_RE = /^--[a-z][a-z0-9_-]{0,61}$/;
 const HEADER_NAME_RE = /^[A-Za-z][A-Za-z0-9-]{0,63}$/;
 const REMOTE_MCP_TOOL_NAME_RE = /^[A-Za-z0-9_.:/-]{1,128}$/;
@@ -136,6 +294,18 @@ function isForbiddenAiHost(host) {
   return false;
 }
 
+function isBlockedInternalHost(host) {
+  return (
+    !host ||
+    host.endsWith(".") ||
+    !host.includes(".") ||
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal")
+  );
+}
+
 function extractHttpsHost(urlStr) {
   if (typeof urlStr !== "string") return null;
   let parsed;
@@ -147,7 +317,9 @@ function extractHttpsHost(urlStr) {
   if (parsed.protocol !== "https:") return null;
   if (parsed.port && parsed.port !== "443") return null;
   if (parsed.username || parsed.password) return null;
-  return parsed.hostname.toLowerCase();
+  const host = parsed.hostname.toLowerCase();
+  if (isBlockedInternalHost(host)) return null;
+  return host;
 }
 
 function extractHttpsBaseUrlHost(urlStr) {
@@ -163,7 +335,9 @@ function extractHttpsBaseUrlHost(urlStr) {
   if (parsed.port && parsed.port !== "443") return null;
   if (parsed.username || parsed.password) return null;
   if (parsed.search || parsed.hash) return null;
-  return parsed.hostname.toLowerCase();
+  const host = parsed.hostname.toLowerCase();
+  if (isBlockedInternalHost(host)) return null;
+  return host;
 }
 
 function parseRepeatingQuantifier(pattern, idx) {
@@ -241,7 +415,18 @@ function hasUnsupportedRegexConstruct(pattern) {
   return false;
 }
 
-function validateSafeRegex(pattern, label, errors, { invalidCode, unsafeCode }) {
+function isAnchoredRegex(pattern) {
+  if (typeof pattern !== "string" || !pattern.startsWith("^") || !pattern.endsWith("$")) {
+    return false;
+  }
+  let backslashes = 0;
+  for (let i = pattern.length - 2; i >= 0 && pattern[i] === "\\"; i -= 1) {
+    backslashes += 1;
+  }
+  return backslashes % 2 === 0;
+}
+
+function validateSafeRegex(pattern, label, errors, { invalidCode, unsafeCode, requireAnchors = false }) {
   if (
     typeof pattern !== "string" ||
     pattern.length === 0 ||
@@ -251,6 +436,13 @@ function validateSafeRegex(pattern, label, errors, { invalidCode, unsafeCode }) 
     errors.push({
       code: invalidCode,
       detail: `${label} debe ser una expresión regular no vacía de hasta 256 caracteres sin caracteres de control`,
+    });
+    return;
+  }
+  if (requireAnchors && !isAnchoredRegex(pattern)) {
+    errors.push({
+      code: invalidCode,
+      detail: `${label} debe empezar con '^' y terminar en '$' sin escapar: '${pattern}'`,
     });
     return;
   }
@@ -271,10 +463,11 @@ function validateSafeRegex(pattern, label, errors, { invalidCode, unsafeCode }) 
   }
 }
 
-function validateBrokerRegex(pattern, label, errors) {
+function validateBrokerRegex(pattern, label, errors, { requireAnchors = false } = {}) {
   validateSafeRegex(pattern, label, errors, {
     invalidCode: "cli_regex_invalid",
     unsafeCode: "cli_regex_unsafe",
+    requireAnchors,
   });
 }
 
@@ -379,6 +572,178 @@ export function isSupportedManifestVersion(version) {
   if (version === 1) return true;
   if (typeof version === "string" && /^1\.[0-9]+$/.test(version)) return true;
   return false;
+}
+
+// auth[].permissions: lo que ve la persona en lugar de los scopes. Si se declara, cubre cada scope
+// exactamente una vez y lleva es/en (oauth2 y mcp_oauth solo existen en first_party y verified).
+function validateAuthPermissions(auth, errors) {
+  const label = `auth '${auth.id}'.permissions`;
+  if (auth.kind !== "oauth2" && auth.kind !== "mcp_oauth") {
+    errors.push({
+      code: "auth_permissions_kind_forbidden",
+      detail: `${label}: solo se admite en auth kind=oauth2 o mcp_oauth`,
+    });
+    return;
+  }
+  const declared = new Set(auth.scopes ?? []);
+  const explained = new Set();
+  for (const entry of auth.permissions) {
+    for (const locale of ["es", "en"]) {
+      const text = entry?.label?.[locale];
+      if (typeof text !== "string" || text.trim().length === 0) {
+        errors.push({
+          code: "auth_permission_label_required",
+          detail: `${label}: falta label.${locale}`,
+        });
+      }
+    }
+    for (const scope of entry?.scopes ?? []) {
+      if (!declared.has(scope)) {
+        errors.push({
+          code: "auth_permission_scope_unknown",
+          detail: `${label}: '${scope}' no está en auth.scopes`,
+        });
+      }
+      if (explained.has(scope)) {
+        errors.push({
+          code: "auth_permission_scope_duplicate",
+          detail: `${label}: '${scope}' aparece más de una vez`,
+        });
+      }
+      explained.add(scope);
+    }
+  }
+  for (const scope of declared) {
+    if (!explained.has(scope)) {
+      errors.push({
+        code: "auth_permission_scope_missing",
+        detail: `${label}: falta explicar '${scope}'`,
+      });
+    }
+  }
+}
+
+const NOTIFICATION_LINK_RE = /:\/\/|\bwww\.|\]\(|\b[a-z0-9-]+\.(?:com|net|org|io|ai|app|dev|mx|co|me|ly|gl)\b/i;
+const NOTIFICATION_HIDDEN_RE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+const EXTENSION_EVENT_PREFIX = "ai.danil.extensions.";
+
+/** Variables `{ruta}` de un texto de aviso. Una llave suelta cuenta como variable inválida. */
+export function notificationTextVariables(text) {
+  const found = [];
+  const rest = String(text).replace(/\{([^{}]*)\}/g, (_match, name) => {
+    found.push(name);
+    return "";
+  });
+  return /[{}]/.test(rest) ? [...found, "unbalanced_braces"] : found;
+}
+
+/** Abrir gana: un cierre no se cumple nunca si todo lo que lo cumple también cumple `opens_on`. */
+function alwaysOpens(opens, close) {
+  if (!opens || close?.event !== opens.event) return false;
+  if (opens.when === undefined) return true;
+  const codes = Array.isArray(close.when?.in) ? close.when.in : [];
+  return (
+    close.when?.field === opens.when.field && codes.length > 0 && codes.every((code) => (opens.when.in ?? []).includes(code))
+  );
+}
+
+/**
+ * `notifications[]`: reglas cruzadas que el JSON Schema no expresa.
+ *
+ * Un plugin solo escucha sus propios hechos (`ai.danil.extensions.<slug>.*`). Un plugin first_party puede
+ * escuchar además los de un servicio del núcleo (`ai.danil.<servicio>.*`); quién los emitió lo comprueba
+ * `danil-notifications` con el token de servicio.
+ */
+function validateNotifications(manifest, { id, tier, errors }) {
+  const firstParty = tier === "first_party";
+  const fail = (code, detail) => errors.push({ code, detail });
+  const ownPrefix = `${EXTENSION_EVENT_PREFIX}${manifest.slug ?? id.split(".").at(-1)}.`;
+  const types = (Array.isArray(manifest.events) ? manifest.events : []).map((e) => String(e?.type));
+  for (const type of types) {
+    if (!firstParty && !type.startsWith(EXTENSION_EVENT_PREFIX))
+      fail("event_type_reserved", `'${type}': los hechos del núcleo son solo de plugins first_party`);
+  }
+  if (manifest.notifications === undefined) return;
+  if (!Array.isArray(manifest.notifications)) {
+    fail("notification_invalid", "notifications debe ser un arreglo");
+    return;
+  }
+  const events = new Set(types);
+  const screens = new Set((manifest.ui?.screens ?? []).map((screen) => screen?.id));
+  const scopes = new Set(manifest.permissions?.danil_scopes ?? []);
+  const tools = new Map((manifest.tools ?? []).map((tool) => [tool?.name, tool]));
+  const keys = new Set();
+  for (const spec of manifest.notifications) {
+    const label = `notifications['${spec?.key}']`;
+    if (!spec || typeof spec !== "object") {
+      fail("notification_invalid", "cada aviso debe ser un objeto");
+      continue;
+    }
+    if (keys.has(spec.key)) fail("notification_duplicate_key", `${label}: clave repetida`);
+    keys.add(spec.key);
+    if (!Array.isArray(spec.closes_on) || spec.closes_on.length === 0)
+      fail("notification_without_close", `${label}: falta el hecho que lo cierra`);
+    for (const trigger of [spec.opens_on, ...(Array.isArray(spec.closes_on) ? spec.closes_on : [])]) {
+      const type = String(trigger?.event);
+      if (!events.has(type))
+        fail("notification_event_undeclared", `${label}: '${type}' no está en events[]`);
+      else if (type.startsWith(EXTENSION_EVENT_PREFIX) && !type.startsWith(ownPrefix))
+        fail("notification_foreign_event", `${label}: '${type}' es de otro plugin; el suyo empieza con '${ownPrefix}'`);
+    }
+    if ((Array.isArray(spec.closes_on) ? spec.closes_on : []).some((close) => alwaysOpens(spec.opens_on, close)))
+      fail("notification_never_closes", `${label}: un hecho de closes_on siempre abre; nunca llegaría a cerrar`);
+    if (!screens.has(spec.screen))
+      fail("notification_unknown_screen", `${label}: '${spec.screen}' no está en ui.screens[]`);
+    if (spec.permission === undefined) {
+      if (firstParty) fail("notification_permission_required", `${label}: first_party declara quién puede verlo`);
+    } else if (!scopes.has(spec.permission))
+      fail("notification_permission_undeclared", `${label}: '${spec.permission}' no está en permissions.danil_scopes`);
+
+    const subject = spec.subject;
+    if (subject?.type === "conversation") {
+      if (!firstParty) fail("notification_subject_reserved", `${label}: 'conversation' es solo de first_party`);
+      if (subject.name_from !== undefined)
+        fail("notification_name_source_invalid", `${label}: Danil ya resuelve el nombre de una conversación`);
+    } else if (subject?.name_from !== undefined) {
+      const tool = tools.get(subject.name_from.tool);
+      const actors = Array.isArray(tool?.axes?.actor) ? tool.axes.actor : [];
+      if (tool?.class !== "read" || !actors.includes("person"))
+        fail("notification_name_source_invalid", `${label}: name_from exige una herramienta propia de lectura con actor person`);
+    }
+
+    const declared = new Set(Object.keys(spec.variables ?? {}).map((name) => `var.${name}`));
+    const used = new Set();
+    const checkText = (text, field, allowed) => {
+      for (const locale of ["es", "en"]) {
+        const value = text?.[locale];
+        if (typeof value !== "string" || value.trim() === "") {
+          fail("notification_text_invalid", `${label}.${field}.${locale}: falta el texto`);
+          continue;
+        }
+        if (NOTIFICATION_HIDDEN_RE.test(value))
+          fail("notification_text_invalid", `${label}.${field}.${locale}: lleva caracteres invisibles o de dirección`);
+        if (NOTIFICATION_LINK_RE.test(value))
+          fail("notification_link_forbidden", `${label}.${field}.${locale}: un aviso no lleva enlaces`);
+        for (const name of notificationTextVariables(value)) {
+          used.add(name);
+          if (!allowed.has(name))
+            fail("notification_variable_forbidden", `${label}.${field}.${locale}: '{${name}}' no está permitida`);
+        }
+      }
+    };
+    // El título no depende del evento: un código nuevo o ausente deja el aviso sin `body`, nunca sin título.
+    const names = ["workspace.name"];
+    if (subject?.type === "conversation" || subject?.name_from !== undefined) names.push("subject.name");
+    checkText(spec.title, "title", new Set(names));
+    if (spec.body !== undefined) checkText(spec.body, "body", new Set([...names, ...declared]));
+    checkText(spec.group?.title, "group.title", new Set(["count", "workspace.name"]));
+    for (const name of declared)
+      if (!used.has(name)) fail("notification_variable_unused", `${label}: '{${name}}' no aparece en ningún texto`);
+    for (const [name, variable] of Object.entries(spec.variables ?? {}))
+      for (const [code, text] of Object.entries(variable?.labels ?? {}))
+        checkText(text, `variables.${name}.${code}`, new Set());
+    checkText(subject?.fallback, "subject.fallback", new Set());
+  }
 }
 
 export function validateExtensionManifest(manifest) {
@@ -563,6 +928,47 @@ export function validateExtensionManifest(manifest) {
         detail: `auth '${auth.id}': publisher.tier=organization no puede declarar auth kind=oauth2 (proveedores OAuth reservados a first_party y verified)`,
       });
     }
+    if (auth.kind === "mcp_oauth") {
+      if (tier === "organization") {
+        errors.push({
+          code: "organization_mcp_oauth_forbidden",
+          detail: `auth '${auth.id}': publisher.tier=organization no puede declarar auth kind=mcp_oauth (reservado a first_party y verified con manifiesto revisado)`,
+        });
+      }
+      if (auth.provider !== undefined) {
+        errors.push({
+          code: "mcp_oauth_provider_forbidden",
+          detail: `auth '${auth.id}' (kind=mcp_oauth) no admite provider fijo; el destino se deriva de servers[].remote_url`,
+        });
+      }
+      if (auth.slots !== undefined) {
+        errors.push({
+          code: "mcp_oauth_slots_forbidden",
+          detail: `auth '${auth.id}' (kind=mcp_oauth) no admite slots`,
+        });
+      }
+      if (auth.audience !== undefined) {
+        errors.push({
+          code: "mcp_oauth_audience_forbidden",
+          detail: `auth '${auth.id}' (kind=mcp_oauth) no admite audience`,
+        });
+      }
+      for (const s of auth.scopes ?? []) {
+        if (typeof s !== "string" || s.length === 0 || /\s/.test(s)) {
+          errors.push({
+            code: "mcp_oauth_scope_invalid",
+            detail: `auth '${auth.id}' (kind=mcp_oauth) declara scope inválido con espacios o vacío: ${JSON.stringify(s)}`,
+          });
+        }
+        if (FORBIDDEN_AI_SCOPE_PATTERNS.some((re) => re.test(s))) {
+          errors.push({
+            code: "ai_execution_forbidden",
+            detail: `scope de IA prohibido en auth: ${s}`,
+          });
+        }
+      }
+    }
+    if (auth.permissions !== undefined) validateAuthPermissions(auth, errors);
     if (auth.kind === "platform_account") {
       if (tier !== "first_party") {
         errors.push({
@@ -749,10 +1155,25 @@ export function validateExtensionManifest(manifest) {
       }
 
       const bins = Array.isArray(cliFace.binaries) ? cliFace.binaries : [];
-      if (bins.length === 0) {
+      const isGitHttps =
+        cliFace.broker !== null &&
+        typeof cliFace.broker === "object" &&
+        !Array.isArray(cliFace.broker) &&
+        cliFace.broker.git_https === true;
+      if (isGitHttps) {
+        if (bins.length > 0) {
+          errors.push({
+            code: "cli_git_https_conflict",
+            detail: `cli '${cliFace.id}' con broker.git_https=true debe declarar binaries: [] (no enmascara el binario git del sistema)`,
+          });
+        }
+      } else if (
+        bins.length === 0 &&
+        !(cliFace.broker?.base_url_env !== undefined && cliFace.broker.allowed_path_patterns?.length > 0)
+      ) {
         errors.push({
           code: "cli_binaries_required",
-          detail: `cli '${cliFace.id}' exige al menos un binario en binaries[]`,
+          detail: `cli '${cliFace.id}' exige al menos un binario en binaries[], o broker.base_url_env con allowed_path_patterns`,
         });
       }
 
@@ -886,22 +1307,68 @@ export function validateExtensionManifest(manifest) {
 
       const hasBaseUrlEnv = broker.base_url_env !== undefined;
       const hasBaseUrlFlag = broker.base_url_flag !== undefined;
-      if (hasBaseUrlEnv && hasBaseUrlFlag) {
+      if (broker.git_https !== undefined && broker.git_https !== true) {
         errors.push({
-          code: "cli_base_url_conflict",
-          detail: `cli '${cliFace.id}' broker no puede declarar base_url_env y base_url_flag a la vez`,
-        });
-      } else if (!hasBaseUrlEnv && !hasBaseUrlFlag) {
-        errors.push({
-          code: "cli_base_url_required",
-          detail: `cli '${cliFace.id}' broker exige exactamente uno de base_url_env o base_url_flag`,
+          code: "cli_git_https_invalid",
+          detail: `cli '${cliFace.id}' broker.git_https solo admite true cuando se declara`,
         });
       }
-      if (hasBaseUrlFlag && (typeof broker.base_url_flag !== "string" || !CLI_BASE_URL_FLAG_RE.test(broker.base_url_flag))) {
-        errors.push({
-          code: "cli_base_url_flag_invalid",
-          detail: `cli '${cliFace.id}' broker.base_url_flag debe tener formato --<flag> sin espacios ni '=' (recibido: ${JSON.stringify(broker.base_url_flag)})`,
-        });
+      if (isGitHttps) {
+        if (brokerHost && typeof broker.upstream_base_url === "string") {
+          try {
+            const parsedBrokerUrl = new URL(broker.upstream_base_url);
+            if (parsedBrokerUrl.pathname !== "/" && parsedBrokerUrl.pathname !== "") {
+              errors.push({
+                code: "cli_git_https_url_invalid",
+                detail: `cli '${cliFace.id}' broker.upstream_base_url con git_https=true no admite ruta distinta de '/'`,
+              });
+            }
+          } catch {
+            // Ya reportado por cli_broker_url_invalid.
+          }
+        }
+        const forbiddenGitFields = [
+          ["base_url_env", broker.base_url_env !== undefined],
+          ["base_url_flag", broker.base_url_flag !== undefined],
+          ["token_env", broker.token_env !== undefined],
+          ["blocked_subcommands", broker.blocked_subcommands !== undefined],
+          ["account_discovery", broker.account_discovery !== undefined],
+          ["isolated_config_env", broker.isolated_config_env !== undefined],
+          ["allowed_path_patterns", broker.allowed_path_patterns !== undefined],
+        ].filter(([, present]) => present);
+        if (forbiddenGitFields.length > 0) {
+          errors.push({
+            code: "cli_git_https_conflict",
+            detail: `cli '${cliFace.id}' broker con git_https=true no admite ${forbiddenGitFields.map(([k]) => k).join(", ")}`,
+          });
+        }
+      } else {
+        if (hasBaseUrlEnv && hasBaseUrlFlag) {
+          errors.push({
+            code: "cli_base_url_conflict",
+            detail: `cli '${cliFace.id}' broker no puede declarar base_url_env y base_url_flag a la vez`,
+          });
+        } else if (!hasBaseUrlEnv && !hasBaseUrlFlag) {
+          errors.push({
+            code: "cli_base_url_required",
+            detail: `cli '${cliFace.id}' broker exige exactamente uno de base_url_env o base_url_flag`,
+          });
+        }
+        if (
+          hasBaseUrlFlag &&
+          (typeof broker.base_url_flag !== "string" || !CLI_BASE_URL_FLAG_RE.test(broker.base_url_flag))
+        ) {
+          errors.push({
+            code: "cli_base_url_flag_invalid",
+            detail: `cli '${cliFace.id}' broker.base_url_flag debe tener formato --<flag> sin espacios ni '=' (recibido: ${JSON.stringify(broker.base_url_flag)})`,
+          });
+        }
+        if (typeof broker.token_env !== "string" || broker.token_env.length === 0) {
+          errors.push({
+            code: "cli_token_env_required",
+            detail: `cli '${cliFace.id}' broker exige token_env cuando git_https no está activo`,
+          });
+        }
       }
 
       for (const [envField, envVal] of [
@@ -909,7 +1376,7 @@ export function validateExtensionManifest(manifest) {
         ["token_env", broker.token_env],
         ["account_discovery.env", broker.account_discovery?.env],
       ]) {
-        if (typeof envVal === "string" && FORBIDDEN_CLI_ENV_SET.has(envVal)) {
+        if (typeof envVal === "string" && isForbiddenCliInjectEnvVar(envVal)) {
           errors.push({
             code: "cli_forbidden_env_var",
             detail: `cli '${cliFace.id}' ${envField} no puede usar la variable de entorno reservada '${envVal}'`,
@@ -917,17 +1384,21 @@ export function validateExtensionManifest(manifest) {
         }
       }
 
-      for (const [listField, listVal] of [
-        ["strip_env", broker.strip_env],
-        ["isolated_config_env", broker.isolated_config_env],
-      ]) {
-        for (const envVal of listVal ?? []) {
-          if (typeof envVal === "string" && FORBIDDEN_CLI_ENV_SET.has(envVal)) {
-            errors.push({
-              code: "cli_forbidden_env_var",
-              detail: `cli '${cliFace.id}' ${listField} no puede incluir la variable de entorno reservada '${envVal}'`,
-            });
-          }
+      for (const envVal of broker.strip_env ?? []) {
+        if (typeof envVal === "string" && isForbiddenCliStripEnvVar(envVal)) {
+          errors.push({
+            code: "cli_forbidden_env_var",
+            detail: `cli '${cliFace.id}' strip_env no puede incluir la variable de entorno reservada '${envVal}'`,
+          });
+        }
+      }
+
+      for (const envVal of broker.isolated_config_env ?? []) {
+        if (typeof envVal === "string" && isForbiddenCliInjectEnvVar(envVal)) {
+          errors.push({
+            code: "cli_forbidden_env_var",
+            detail: `cli '${cliFace.id}' isolated_config_env no puede incluir la variable de entorno reservada '${envVal}'`,
+          });
         }
       }
 
@@ -940,6 +1411,24 @@ export function validateExtensionManifest(manifest) {
         }
       }
 
+      if (broker.auth_basic_username !== undefined) {
+        if (
+          typeof broker.auth_basic_username !== "string" ||
+          !CLI_AUTH_BASIC_USERNAME_RE.test(broker.auth_basic_username)
+        ) {
+          errors.push({
+            code: "cli_auth_basic_username_invalid",
+            detail: `cli '${cliFace.id}' broker.auth_basic_username solo admite [A-Za-z0-9._-] de 1 a 64 caracteres (sin ':' ni controles)`,
+          });
+        }
+        if (broker.auth_prefix !== undefined) {
+          errors.push({
+            code: "cli_auth_scheme_conflict",
+            detail: `cli '${cliFace.id}' broker no puede declarar auth_basic_username y auth_prefix a la vez`,
+          });
+        }
+      }
+
       if (
         typeof broker.base_url_env === "string" &&
         typeof broker.token_env === "string" &&
@@ -948,6 +1437,12 @@ export function validateExtensionManifest(manifest) {
         errors.push({
           code: "cli_env_var_collision",
           detail: `cli '${cliFace.id}' base_url_env y token_env no pueden coincidir ('${broker.base_url_env}')`,
+        });
+      }
+
+      for (const pat of broker.allowed_path_patterns ?? []) {
+        validateBrokerRegex(pat, `cli '${cliFace.id}' allowed_path_patterns`, errors, {
+          requireAnchors: true,
         });
       }
 
@@ -969,16 +1464,153 @@ export function validateExtensionManifest(manifest) {
         detail: `connection '${conn.id}' referencia auth inexistente '${conn.auth}'`,
       });
     }
+    if (conn.prerequisite !== undefined) {
+      const pre = conn.prerequisite;
+      if (!pre || typeof pre !== "object" || Array.isArray(pre)) {
+        errors.push({
+          code: "connection_prerequisite_invalid",
+          detail: `connection '${conn.id}' prerequisite debe ser un objeto`,
+        });
+      } else {
+        const allowedKeys = new Set(["summary", "copy_value", "guide_url"]);
+        for (const key of Object.keys(pre)) {
+          if (!allowedKeys.has(key)) {
+            errors.push({
+              code: "connection_prerequisite_invalid",
+              detail: `connection '${conn.id}' prerequisite contiene campo desconocido '${key}'`,
+            });
+          }
+        }
+        const summary = pre.summary;
+        if (!summary || typeof summary !== "object" || Array.isArray(summary)) {
+          errors.push({
+            code: "connection_prerequisite_invalid",
+            detail: `connection '${conn.id}' prerequisite.summary es obligatorio`,
+          });
+        } else {
+          for (const lang of ["es", "en"]) {
+            const val = summary[lang];
+            if (lang === "es" && (typeof val !== "string" || val.trim().length === 0)) {
+              errors.push({
+                code: "connection_prerequisite_invalid",
+                detail: `connection '${conn.id}' prerequisite.summary.es es obligatorio`,
+              });
+            } else if (val !== undefined) {
+              if (
+                typeof val !== "string" ||
+                val.length === 0 ||
+                val.length > 240 ||
+                /[\r\n\u0000-\u001f\u007f]/.test(val)
+              ) {
+                errors.push({
+                  code: "connection_prerequisite_invalid",
+                  detail: `connection '${conn.id}' prerequisite.summary.${lang} debe ser texto plano de una sola línea (<=240)`,
+                });
+              }
+            }
+          }
+        }
+        if (pre.copy_value !== undefined) {
+          if (typeof pre.copy_value !== "string" || !/^[\x21-\x7E]{1,256}$/.test(pre.copy_value)) {
+            errors.push({
+              code: "connection_prerequisite_copy_value_invalid",
+              detail: `connection '${conn.id}' prerequisite.copy_value debe ser ASCII imprimible sin espacios (1..256)`,
+            });
+          }
+        }
+        if (pre.guide_url !== undefined) {
+          const guide = pre.guide_url;
+          if (!guide || typeof guide !== "object" || Array.isArray(guide)) {
+            errors.push({
+              code: "connection_prerequisite_guide_url_invalid",
+              detail: `connection '${conn.id}' prerequisite.guide_url debe ser objeto localizado { es, en? }`,
+            });
+          } else {
+            for (const lang of ["es", "en"]) {
+              const urlVal = guide[lang];
+              if (lang === "es" && typeof urlVal !== "string") {
+                errors.push({
+                  code: "connection_prerequisite_guide_url_invalid",
+                  detail: `connection '${conn.id}' prerequisite.guide_url.es es obligatorio`,
+                });
+                continue;
+              }
+              if (urlVal === undefined) continue;
+              const host = extractHttpsHost(urlVal);
+              if (
+                typeof urlVal !== "string" ||
+                urlVal.length > 512 ||
+                /[\s\u0000-\u001f\u007f]/.test(urlVal) ||
+                !host ||
+                IPV4_RE.test(host) ||
+                host.includes(":")
+              ) {
+                errors.push({
+                  code: "connection_prerequisite_guide_url_invalid",
+                  detail: `connection '${conn.id}' prerequisite.guide_url.${lang} debe ser HTTPS público válido sin IP ni credenciales`,
+                });
+              }
+            }
+          }
+        }
+      }
+    }
   }
 
   // Servers
   const serverMap = new Map();
   const permEffects = new Set(manifest.permissions?.effects ?? []);
+  const mcpOAuthRemoteUrls = new Map();
   for (const srv of manifest.servers ?? []) {
     if (serverMap.has(srv.id)) {
       errors.push({ code: "server_id_duplicate", detail: `server.id duplicado: ${srv.id}` });
     }
     serverMap.set(srv.id, srv);
+    const srvAuthIds = typeof srv.auth === "string" ? [srv.auth] : Array.isArray(srv.auth) ? srv.auth : [];
+    for (const authId of srvAuthIds) {
+      const authEntry = authMap.get(authId);
+      if (authEntry?.kind !== "mcp_oauth") continue;
+      if (srv.runtime !== "remote_mcp") {
+        errors.push({
+          code: "mcp_oauth_only_remote_mcp",
+          detail: `server '${srv.id}' con runtime='${srv.runtime}' no puede usar auth kind=mcp_oauth ('${authId}')`,
+        });
+        continue;
+      }
+      const remoteHost = extractHttpsBaseUrlHost(srv.remote_url);
+      if (!remoteHost) {
+        errors.push({
+          code: "mcp_oauth_remote_url_invalid",
+          detail: `server '${srv.id}' con auth kind=mcp_oauth exige remote_url HTTPS estándar sin userinfo, query, fragment ni puerto no estándar`,
+        });
+        continue;
+      }
+      if (DANIL_INTERNAL_HOST_RE.test(remoteHost)) {
+        errors.push({
+          code: "mcp_oauth_danil_host_forbidden",
+          detail: `server '${srv.id}' con auth kind=mcp_oauth no puede apuntar a un host interno de Danil ('${remoteHost}')`,
+        });
+      }
+      let canonicalRemoteUrl = "";
+      try {
+        const parsed = new URL(srv.remote_url);
+        const path = parsed.pathname.length > 1 ? parsed.pathname.replace(/\/+$/, "") : parsed.pathname;
+        canonicalRemoteUrl = `${parsed.origin}${path}`;
+      } catch {
+        canonicalRemoteUrl = "";
+      }
+      if (canonicalRemoteUrl) {
+        const prev = mcpOAuthRemoteUrls.get(authId);
+        if (prev && prev !== canonicalRemoteUrl) {
+          errors.push({
+            code: "mcp_oauth_remote_url_ambiguous",
+            detail: `auth '${authId}' (kind=mcp_oauth) no puede enlazarse a múltiples remote_url distintas ('${prev}' y '${canonicalRemoteUrl}')`,
+          });
+        } else {
+          mcpOAuthRemoteUrls.set(authId, canonicalRemoteUrl);
+        }
+      }
+    }
 
     if (typeof srv.auth === "string") {
       if (!authIds.has(srv.auth)) {
@@ -1038,6 +1670,7 @@ export function validateExtensionManifest(manifest) {
       });
     }
 
+    const seenPaymentToolNames = new Set();
     if (srv.payment_tools !== undefined) {
       if (srv.runtime !== "remote_mcp") {
         errors.push({
@@ -1051,7 +1684,6 @@ export function validateExtensionManifest(manifest) {
           detail: `server '${srv.id}': payment_tools debe ser un arreglo de hasta 64 herramientas`,
         });
       } else {
-        const seenRemoteTools = new Set();
         for (const item of srv.payment_tools) {
           if (!item || typeof item !== "object" || Array.isArray(item)) {
             errors.push({
@@ -1065,13 +1697,13 @@ export function validateExtensionManifest(manifest) {
               code: "remote_mcp_payment_tools_invalid",
               detail: `server '${srv.id}': payment_tools[].name inválido: ${JSON.stringify(item.name)}`,
             });
-          } else if (seenRemoteTools.has(item.name)) {
+          } else if (seenPaymentToolNames.has(item.name)) {
             errors.push({
               code: "remote_mcp_payment_tool_duplicate",
               detail: `server '${srv.id}': payment_tools repite '${item.name}'`,
             });
           } else {
-            seenRemoteTools.add(item.name);
+            seenPaymentToolNames.add(item.name);
           }
           if (
             typeof item.action !== "string" ||
@@ -1089,6 +1721,73 @@ export function validateExtensionManifest(manifest) {
           errors.push({
             code: "tool_effect_not_in_permissions",
             detail: `server '${srv.id}' declara payment_tools y exige 'payment' en permissions.effects`,
+          });
+        }
+      }
+    }
+
+    if (srv.org_rate_limit !== undefined && srv.runtime !== "http_template") {
+      errors.push({
+        code: "org_rate_limit_runtime_forbidden",
+        detail: `server '${srv.id}': org_rate_limit solo está permitido en runtime=http_template`,
+      });
+    }
+    if (srv.destructive_tools !== undefined) {
+      if (srv.runtime !== "remote_mcp") {
+        errors.push({
+          code: "remote_mcp_destructive_tools_only_remote_mcp",
+          detail: `server '${srv.id}': destructive_tools solo está permitido en runtime=remote_mcp`,
+        });
+      }
+      if (!Array.isArray(srv.destructive_tools) || srv.destructive_tools.length > 64) {
+        errors.push({
+          code: "remote_mcp_destructive_tools_invalid",
+          detail: `server '${srv.id}': destructive_tools debe ser un arreglo de hasta 64 herramientas`,
+        });
+      } else {
+        const seenDestructiveTools = new Set();
+        for (const item of srv.destructive_tools) {
+          if (!item || typeof item !== "object" || Array.isArray(item)) {
+            errors.push({
+              code: "remote_mcp_destructive_tools_invalid",
+              detail: `server '${srv.id}': entrada inválida en destructive_tools`,
+            });
+            continue;
+          }
+          if (typeof item.name !== "string" || !REMOTE_MCP_TOOL_NAME_RE.test(item.name)) {
+            errors.push({
+              code: "remote_mcp_destructive_tools_invalid",
+              detail: `server '${srv.id}': destructive_tools[].name inválido: ${JSON.stringify(item.name)}`,
+            });
+          } else if (seenDestructiveTools.has(item.name)) {
+            errors.push({
+              code: "remote_mcp_destructive_tool_duplicate",
+              detail: `server '${srv.id}': destructive_tools repite '${item.name}'`,
+            });
+          } else if (seenPaymentToolNames.has(item.name)) {
+            errors.push({
+              code: "remote_mcp_tool_classification_conflict",
+              detail: `server '${srv.id}': '${item.name}' no puede declararse a la vez en payment_tools y destructive_tools`,
+            });
+          } else {
+            seenDestructiveTools.add(item.name);
+          }
+          if (
+            typeof item.action !== "string" ||
+            item.action.length === 0 ||
+            item.action.length > 120 ||
+            /[\x00-\x1f\x7f]/.test(item.action)
+          ) {
+            errors.push({
+              code: "remote_mcp_destructive_tools_invalid",
+              detail: `server '${srv.id}': destructive_tools[].action inválido para '${item.name}'`,
+            });
+          }
+        }
+        if (srv.destructive_tools.length > 0 && !permEffects.has("destructive")) {
+          errors.push({
+            code: "tool_effect_not_in_permissions",
+            detail: `server '${srv.id}' declara destructive_tools y exige 'destructive' en permissions.effects`,
           });
         }
       }
@@ -1146,6 +1845,15 @@ export function validateExtensionManifest(manifest) {
           }
         }
       }
+    }
+  }
+
+  for (const auth of manifest.auth ?? []) {
+    if (auth.kind === "mcp_oauth" && !mcpOAuthRemoteUrls.has(auth.id)) {
+      errors.push({
+        code: "mcp_oauth_remote_mcp_server_required",
+        detail: `auth '${auth.id}' (kind=mcp_oauth) exige al menos un server con runtime=remote_mcp y remote_url válida que la referencie`,
+      });
     }
   }
 
@@ -1215,6 +1923,8 @@ export function validateExtensionManifest(manifest) {
           tpl.path_prefix !== undefined ||
           tpl.denied_path_prefixes !== undefined ||
           tpl.denied_path_patterns !== undefined ||
+          tpl.allowed_path_patterns !== undefined ||
+          tpl.denied_body_keys !== undefined ||
           tpl.derive_class_from_method !== undefined ||
           tpl.payment_routes !== undefined;
 
@@ -1228,7 +1938,7 @@ export function validateExtensionManifest(manifest) {
         if (hasFixedFields && hasGenericFields) {
           errors.push({
             code: "http_template_mode_conflict",
-            detail: `http_template de '${tool.name}' no puede mezclar modo plantilla fija (method/path_template) con modo API genérica (allowed_methods/path_prefix/denied_path_*)`,
+            detail: `http_template de '${tool.name}' no puede mezclar modo plantilla fija (method/path_template) con modo API genérica (allowed_methods/path_prefix/denied_path_*/allowed_path_patterns/denied_body_keys)`,
           });
         } else if (!hasFixedFields && !hasGenericFields) {
           errors.push({
@@ -1479,6 +2189,45 @@ export function validateExtensionManifest(manifest) {
               }
             }
           }
+
+          if (tpl.allowed_path_patterns !== undefined) {
+            const patterns = tpl.allowed_path_patterns;
+            if (
+              !Array.isArray(patterns) ||
+              patterns.length === 0 ||
+              patterns.length > 64 ||
+              new Set(patterns).size !== patterns.length
+            ) {
+              errors.push({
+                code: "http_template_allowed_path_pattern_invalid",
+                detail: `http_template.allowed_path_patterns de '${tool.name}' debe ser un arreglo de 1 a 64 expresiones regulares sin repetidos`,
+              });
+            } else {
+              for (const pat of patterns) {
+                validateSafeRegex(pat, `tool '${tool.name}' http_template.allowed_path_patterns`, errors, {
+                  invalidCode: "http_template_allowed_path_pattern_invalid",
+                  unsafeCode: "http_template_allowed_path_pattern_unsafe",
+                  requireAnchors: true,
+                });
+              }
+            }
+          }
+
+          if (tpl.denied_body_keys !== undefined) {
+            const keys = tpl.denied_body_keys;
+            if (
+              !Array.isArray(keys) ||
+              keys.length === 0 ||
+              keys.length > 16 ||
+              new Set(keys).size !== keys.length ||
+              !keys.every((k) => typeof k === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(k))
+            ) {
+              errors.push({
+                code: "http_template_denied_body_key_invalid",
+                detail: `http_template.denied_body_keys de '${tool.name}' debe ser un arreglo de 1 a 16 claves sin repetidos`,
+              });
+            }
+          }
         } else if (tpl.base_url) {
           const host = extractHttpsHost(tpl.base_url);
           if (!host) {
@@ -1620,6 +2369,100 @@ export function validateExtensionManifest(manifest) {
           detail: `data '${d}' de tool '${tool.name}' debe declararse en permissions.data`,
         });
       }
+    }
+
+    if (tool.general_purpose !== undefined && typeof tool.general_purpose !== "boolean") {
+      errors.push({
+        code: "tool_general_purpose_invalid",
+        detail: `tool '${tool.name}': general_purpose debe ser booleano`,
+      });
+    }
+
+    const danger = isDangerTool(tool);
+
+    if (tool.general_purpose === true && !danger) {
+      errors.push({
+        code: "tool_general_purpose_requires_danger",
+        detail: `tool '${tool.name}' declara general_purpose=true y debe declararse como peligro (class='destructive'|'payment' o axes.governance='approval')`,
+      });
+    }
+
+    if ((hasDeleteVerb(tool.name) || hasDeleteVerb(tool.remote_tool)) && !danger) {
+      errors.push({
+        code: "tool_danger_downgrade_forbidden",
+        detail: `tool '${tool.name}' contiene un verbo de borrado en nombre o remote_tool y no puede declararse como '${tool.class}' sin axes.governance='approval'`,
+      });
+    }
+
+    if (tool.approval !== undefined) {
+      if (!danger) {
+        errors.push({
+          code: "tool_approval_requires_danger",
+          detail: `tool '${tool.name}': el bloque approval solo se admite en herramientas de peligro`,
+        });
+      }
+      const ap = tool.approval;
+      if (!ap || typeof ap !== "object" || Array.isArray(ap)) {
+        errors.push({
+          code: "tool_approval_invalid",
+          detail: `tool '${tool.name}': approval debe ser un objeto`,
+        });
+      } else {
+        for (const k of Object.keys(ap)) {
+          if (!APPROVAL_ALLOWED_KEYS.has(k)) {
+            errors.push({
+              code: "tool_approval_invalid",
+              detail: `tool '${tool.name}': propiedad desconocida en approval: '${k}'`,
+            });
+          }
+        }
+        if (typeof ap.kind !== "string" || !APPROVAL_KINDS_SET.has(ap.kind)) {
+          errors.push({
+            code: "tool_approval_kind_invalid",
+            detail: `tool '${tool.name}': approval.kind debe pertenecer a ${APPROVAL_KINDS.join("|")}`,
+          });
+        }
+        validateApprovalLocalizedField(ap.title, `tool '${tool.name}' approval.title`, errors);
+        if (ap.where !== undefined) {
+          validateApprovalLocalizedField(ap.where, `tool '${tool.name}' approval.where`, errors);
+        }
+        if (ap.loses !== undefined) {
+          validateApprovalLocalizedField(ap.loses, `tool '${tool.name}' approval.loses`, errors);
+        }
+        if (ap.object !== undefined) {
+          if (!ap.object || typeof ap.object !== "object" || Array.isArray(ap.object)) {
+            errors.push({
+              code: "tool_approval_object_invalid",
+              detail: `tool '${tool.name}': approval.object debe ser un objeto { type, id_from }`,
+            });
+          } else {
+            const objKeys = Object.keys(ap.object);
+            if (objKeys.some((k) => k !== "type" && k !== "id_from")) {
+              errors.push({
+                code: "tool_approval_object_invalid",
+                detail: `tool '${tool.name}': approval.object solo admite type e id_from`,
+              });
+            }
+            if (typeof ap.object.type !== "string" || !APPROVAL_OBJECT_TYPE_RE.test(ap.object.type)) {
+              errors.push({
+                code: "tool_approval_object_invalid",
+                detail: `tool '${tool.name}': approval.object.type inválido`,
+              });
+            }
+            if (typeof ap.object.id_from !== "string" || !APPROVAL_ARG_PATH_RE.test(ap.object.id_from)) {
+              errors.push({
+                code: "tool_approval_object_invalid",
+                detail: `tool '${tool.name}': approval.object.id_from debe tener formato 'arguments.<campo>'`,
+              });
+            }
+          }
+        }
+      }
+    } else if (danger && (tier === "first_party" || tier === "verified")) {
+      errors.push({
+        code: "tool_approval_required",
+        detail: `tool '${tool.name}': toda herramienta de peligro en publisher.tier=${tier} debe declarar bloque approval`,
+      });
     }
   }
 
@@ -1977,6 +2820,8 @@ export function validateExtensionManifest(manifest) {
     }
   }
 
+  validateNotifications(manifest, { id, tier, errors });
+
   return { ok: errors.length === 0, errors };
 }
 
@@ -2053,6 +2898,13 @@ export function deriveGenericApiCallClass(httpTemplate, { method, path }) {
     if (re.test(normalized.raw) || re.test(normalized.decoded) || re.test(normalized.lower)) {
       return { ok: false, code: "path_denied" };
     }
+  }
+
+  if (
+    httpTemplate.allowed_path_patterns !== undefined &&
+    !httpTemplate.allowed_path_patterns.some((pat) => new RegExp(`^(?:${pat})$`, "i").test(normalized.decoded))
+  ) {
+    return { ok: false, code: "path_denied" };
   }
 
   if (httpTemplate.derive_class_from_method !== true) {

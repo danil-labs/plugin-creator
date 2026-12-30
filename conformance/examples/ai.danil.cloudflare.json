@@ -52,6 +52,84 @@
         "d1.read",
         "d1.write",
         "offline_access"
+      ],
+      "permissions": [
+        {
+          "scopes": [
+            "workers-scripts.admin",
+            "workers-scripts.content_read",
+            "workers-scripts.edit",
+            "workers-scripts.metadata_read",
+            "workers-routes.read",
+            "workers-routes.write",
+            "workers-tail.read"
+          ],
+          "label": {
+            "es": "Ver, publicar y cambiar tus Workers, sus rutas y sus registros",
+            "en": "See, deploy and change your Workers, their routes and their logs"
+          }
+        },
+        {
+          "scopes": [
+            "page.read",
+            "page.write"
+          ],
+          "label": {
+            "es": "Ver y publicar tus sitios de Pages",
+            "en": "See and deploy your Pages sites"
+          }
+        },
+        {
+          "scopes": [
+            "d1.read",
+            "d1.write",
+            "workers-kv-storage.read",
+            "workers-kv-storage.write",
+            "workers-r2.read",
+            "workers-r2.write",
+            "workers-r2-bucket-item.read",
+            "workers-r2-bucket-item.write"
+          ],
+          "label": {
+            "es": "Leer y cambiar tus datos en D1, KV y R2",
+            "en": "Read and change your data in D1, KV and R2"
+          }
+        },
+        {
+          "scopes": [
+            "zone.read",
+            "zone-settings.read",
+            "zone-settings.write",
+            "dns.write",
+            "ssl-certificates.read",
+            "ssl-certificates.write",
+            "page-rules.read",
+            "page-rules.write"
+          ],
+          "label": {
+            "es": "Ver tus dominios y cambiar su DNS, certificados y reglas",
+            "en": "See your domains and change their DNS, certificates and rules"
+          }
+        },
+        {
+          "scopes": [
+            "account-settings.read",
+            "user-details.read"
+          ],
+          "label": {
+            "es": "Saber qué cuenta de Cloudflare conectaste",
+            "en": "Know which Cloudflare account you connected"
+          }
+        },
+        {
+          "scopes": [
+            "offline_access"
+          ],
+          "label": {
+            "es": "Seguir conectado sin pedirte entrar cada vez",
+            "en": "Stay connected without asking you to sign in every time"
+          }
+        }
       ]
     },
     {
@@ -164,7 +242,23 @@
       "server": "cf_mcp",
       "class": "destructive",
       "idempotent": false,
+      "general_purpose": true,
       "remote_tool": "execute",
+      "approval": {
+        "kind": "delete",
+        "title": {
+          "es": "Ejecutar operación en Cloudflare",
+          "en": "Run operation on Cloudflare"
+        },
+        "where": {
+          "es": "Cloudflare de {organization.name}",
+          "en": "Cloudflare in {organization.name}"
+        },
+        "loses": {
+          "es": "Puede modificar o borrar recursos de la cuenta",
+          "en": "May modify or delete account resources"
+        }
+      },
       "axes": {
         "actor": ["task_agent"],
         "effect": "destructive",
@@ -274,6 +368,25 @@
       "server": "cf_api",
       "class": "destructive",
       "idempotent": false,
+      "approval": {
+        "kind": "delete",
+        "title": {
+          "es": "Borrar recurso {arguments.path} en Cloudflare",
+          "en": "Delete resource {arguments.path} in Cloudflare"
+        },
+        "where": {
+          "es": "Cloudflare de {organization.name}",
+          "en": "Cloudflare in {organization.name}"
+        },
+        "loses": {
+          "es": "El recurso eliminado no se puede recuperar",
+          "en": "Deleted resource cannot be recovered"
+        },
+        "object": {
+          "type": "cloudflare_resource",
+          "id_from": "arguments.path"
+        }
+      },
       "http_template": {
         "base_url": "https://api.cloudflare.com",
         "allowed_methods": ["DELETE"],

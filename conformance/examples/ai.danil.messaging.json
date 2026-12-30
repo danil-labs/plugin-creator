@@ -71,6 +71,479 @@
         },
         "additionalProperties": false
       }
+    },
+    {
+      "name": "messaging_channel_delete",
+      "server": "gateway",
+      "class": "destructive",
+      "idempotent": false,
+      "operation": "DELETE /channels/{channel_id}",
+      "approval": {
+        "kind": "delete",
+        "title": {
+          "es": "Borrar el canal {object.name}",
+          "en": "Delete channel {object.name}"
+        },
+        "where": {
+          "es": "Mensajería de {workspace.name}",
+          "en": "Messaging in {workspace.name}"
+        },
+        "loses": {
+          "es": "Todo el historial de conversaciones del canal",
+          "en": "All channel conversation history"
+        },
+        "object": {
+          "type": "channel",
+          "id_from": "arguments.channel_id"
+        }
+      },
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "destructive",
+        "data": ["org"],
+        "governance": "approval",
+        "primitive": "channels",
+        "purpose": "ai.danil.messaging:channel_delete"
+      },
+      "description": "Elimina permanentemente un canal de mensajería y su historial.",
+      "input_schema": {
+        "type": "object",
+        "required": ["channel_id"],
+        "properties": {
+          "channel_id": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "messaging_disconnect_channel",
+      "server": "gateway",
+      "class": "destructive",
+      "idempotent": false,
+      "operation": "POST /channels/{channel_id}/disconnect",
+      "approval": {
+        "kind": "delete",
+        "title": {
+          "es": "Desconectar el canal {object.name}",
+          "en": "Disconnect channel {object.name}"
+        },
+        "where": {
+          "es": "Mensajería de {workspace.name}",
+          "en": "Messaging in {workspace.name}"
+        },
+        "loses": {
+          "es": "Corta la atención a clientes por este canal",
+          "en": "Stops customer messaging on this channel"
+        },
+        "object": {
+          "type": "channel",
+          "id_from": "arguments.channel_id"
+        }
+      },
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "destructive",
+        "data": ["org"],
+        "governance": "approval",
+        "primitive": "channels",
+        "purpose": "ai.danil.messaging:channel_disconnect"
+      },
+      "description": "Desconecta un canal de mensajería de su proveedor.",
+      "input_schema": {
+        "type": "object",
+        "required": ["channel_id"],
+        "properties": {
+          "channel_id": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "messaging_channel_transfer",
+      "server": "gateway",
+      "class": "write",
+      "idempotent": false,
+      "operation": "POST /channels/{channel_id}/transfer",
+      "approval": {
+        "kind": "delete",
+        "title": {
+          "es": "Transferir el canal {object.name} a otro workspace",
+          "en": "Transfer channel {object.name} to another workspace"
+        },
+        "where": {
+          "es": "Mensajería de {workspace.name}",
+          "en": "Messaging in {workspace.name}"
+        },
+        "loses": {
+          "es": "El canal y su atención salen de este workspace",
+          "en": "Channel and customer inbox leave this workspace"
+        },
+        "object": {
+          "type": "channel",
+          "id_from": "arguments.channel_id"
+        }
+      },
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "write",
+        "data": ["org"],
+        "governance": "approval",
+        "primitive": "channels",
+        "purpose": "ai.danil.messaging:channel_transfer"
+      },
+      "description": "Mueve un canal de mensajería a otro workspace de la organización.",
+      "input_schema": {
+        "type": "object",
+        "required": ["channel_id", "workspace_id"],
+        "properties": {
+          "channel_id": { "type": "string" },
+          "workspace_id": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "messaging_campaign_start",
+      "server": "gateway",
+      "class": "write",
+      "idempotent": false,
+      "operation": "POST /campaigns/{campaign_id}/start",
+      "approval": {
+        "kind": "send",
+        "title": {
+          "es": "Lanzar la campaña {object.name}",
+          "en": "Start campaign {object.name}"
+        },
+        "where": {
+          "es": "Campañas de {workspace.name}",
+          "en": "Campaigns in {workspace.name}"
+        },
+        "loses": {
+          "es": "Envía mensajes reales a clientes finales",
+          "en": "Sends live messages to end customers"
+        },
+        "object": {
+          "type": "campaign",
+          "id_from": "arguments.campaign_id"
+        }
+      },
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "external_send",
+        "data": ["contacts_personal"],
+        "governance": "approval",
+        "primitive": "channels",
+        "purpose": "ai.danil.messaging:campaign_start"
+      },
+      "description": "Inicia la entrega inmediata de una campaña de mensajería.",
+      "input_schema": {
+        "type": "object",
+        "required": ["campaign_id"],
+        "properties": {
+          "campaign_id": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "messaging_campaign_schedule",
+      "server": "gateway",
+      "class": "write",
+      "idempotent": false,
+      "operation": "POST /campaigns/{campaign_id}/schedule",
+      "approval": {
+        "kind": "send",
+        "title": {
+          "es": "Programar la campaña {object.name}",
+          "en": "Schedule campaign {object.name}"
+        },
+        "where": {
+          "es": "Campañas de {workspace.name}",
+          "en": "Campaigns in {workspace.name}"
+        },
+        "loses": {
+          "es": "Programará el envío de mensajes reales a clientes",
+          "en": "Schedules live messages to end customers"
+        },
+        "object": {
+          "type": "campaign",
+          "id_from": "arguments.campaign_id"
+        }
+      },
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "external_send",
+        "data": ["contacts_personal"],
+        "governance": "approval",
+        "primitive": "channels",
+        "purpose": "ai.danil.messaging:campaign_schedule"
+      },
+      "description": "Programa la entrega futura de una campaña de mensajería.",
+      "input_schema": {
+        "type": "object",
+        "required": ["campaign_id", "scheduled_at"],
+        "properties": {
+          "campaign_id": { "type": "string" },
+          "scheduled_at": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "messaging_campaign_resume",
+      "server": "gateway",
+      "class": "write",
+      "idempotent": false,
+      "operation": "POST /campaigns/{campaign_id}/resume",
+      "approval": {
+        "kind": "send",
+        "title": {
+          "es": "Reanudar la campaña {object.name}",
+          "en": "Resume campaign {object.name}"
+        },
+        "where": {
+          "es": "Campañas de {workspace.name}",
+          "en": "Campaigns in {workspace.name}"
+        },
+        "loses": {
+          "es": "Reanuda el envío de mensajes reales a clientes",
+          "en": "Resumes sending live messages to end customers"
+        },
+        "object": {
+          "type": "campaign",
+          "id_from": "arguments.campaign_id"
+        }
+      },
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "external_send",
+        "data": ["contacts_personal"],
+        "governance": "approval",
+        "primitive": "channels",
+        "purpose": "ai.danil.messaging:campaign_resume"
+      },
+      "description": "Reanuda una campaña pausada para continuar enviando mensajes.",
+      "input_schema": {
+        "type": "object",
+        "required": ["campaign_id"],
+        "properties": {
+          "campaign_id": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "messaging_campaign_retry_failed",
+      "server": "gateway",
+      "class": "write",
+      "idempotent": false,
+      "operation": "POST /campaigns/{campaign_id}/retry-failed",
+      "approval": {
+        "kind": "send",
+        "title": {
+          "es": "Reintentar envíos fallidos de {object.name}",
+          "en": "Retry failed sends for {object.name}"
+        },
+        "where": {
+          "es": "Campañas de {workspace.name}",
+          "en": "Campaigns in {workspace.name}"
+        },
+        "loses": {
+          "es": "Reenvía mensajes reales a los destinatarios fallidos",
+          "en": "Resends live messages to failed recipients"
+        },
+        "object": {
+          "type": "campaign",
+          "id_from": "arguments.campaign_id"
+        }
+      },
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "external_send",
+        "data": ["contacts_personal"],
+        "governance": "approval",
+        "primitive": "channels",
+        "purpose": "ai.danil.messaging:campaign_retry_failed"
+      },
+      "description": "Reencola los destinatarios fallidos de una campaña para reenviar.",
+      "input_schema": {
+        "type": "object",
+        "required": ["campaign_id"],
+        "properties": {
+          "campaign_id": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "messaging_webhooks_create",
+      "server": "gateway",
+      "class": "write",
+      "idempotent": false,
+      "operation": "POST /webhooks",
+      "approval": {
+        "kind": "send",
+        "title": {
+          "es": "Crear webhook de mensajería",
+          "en": "Create messaging webhook"
+        },
+        "where": {
+          "es": "Webhooks de {workspace.name}",
+          "en": "Webhooks in {workspace.name}"
+        },
+        "loses": {
+          "es": "Enviará eventos de conversaciones a un destino externo",
+          "en": "Sends conversation events to an external destination"
+        }
+      },
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "write",
+        "data": ["org"],
+        "governance": "approval",
+        "primitive": "channels",
+        "purpose": "ai.danil.messaging:webhooks_create"
+      },
+      "description": "Registra un webhook HTTPS saliente para eventos de mensajería.",
+      "input_schema": {
+        "type": "object",
+        "required": ["url"],
+        "properties": {
+          "url": { "type": "string" },
+          "description": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "messaging_webhook_update",
+      "server": "gateway",
+      "class": "write",
+      "idempotent": false,
+      "operation": "PATCH /webhooks/{webhook_id}",
+      "approval": {
+        "kind": "send",
+        "title": {
+          "es": "Cambiar el webhook {object.name}",
+          "en": "Update webhook {object.name}"
+        },
+        "where": {
+          "es": "Webhooks de {workspace.name}",
+          "en": "Webhooks in {workspace.name}"
+        },
+        "loses": {
+          "es": "Puede redirigir eventos de mensajería a otro destino",
+          "en": "May redirect messaging events to another destination"
+        },
+        "object": {
+          "type": "webhook",
+          "id_from": "arguments.webhook_id"
+        }
+      },
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "write",
+        "data": ["org"],
+        "governance": "approval",
+        "primitive": "channels",
+        "purpose": "ai.danil.messaging:webhook_update"
+      },
+      "description": "Actualiza URL, eventos, filtros o estado de un webhook de mensajería.",
+      "input_schema": {
+        "type": "object",
+        "required": ["webhook_id"],
+        "properties": {
+          "webhook_id": { "type": "string" },
+          "url": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "messaging_webhook_rotate_secret",
+      "server": "gateway",
+      "class": "write",
+      "idempotent": false,
+      "operation": "POST /webhooks/{webhook_id}/rotate-secret",
+      "approval": {
+        "kind": "delete",
+        "title": {
+          "es": "Rotar el secreto del webhook {object.name}",
+          "en": "Rotate signing secret for webhook {object.name}"
+        },
+        "where": {
+          "es": "Webhooks de {workspace.name}",
+          "en": "Webhooks in {workspace.name}"
+        },
+        "loses": {
+          "es": "Invalida el secreto de firma actual del webhook",
+          "en": "Invalidates the current webhook signing secret"
+        },
+        "object": {
+          "type": "webhook",
+          "id_from": "arguments.webhook_id"
+        }
+      },
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "write",
+        "data": ["org"],
+        "governance": "approval",
+        "primitive": "channels",
+        "purpose": "ai.danil.messaging:webhook_rotate_secret"
+      },
+      "description": "Genera un nuevo secreto HMAC para un webhook saliente.",
+      "input_schema": {
+        "type": "object",
+        "required": ["webhook_id"],
+        "properties": {
+          "webhook_id": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "messaging_channel_rotate_key",
+      "server": "gateway",
+      "class": "write",
+      "idempotent": false,
+      "operation": "POST /channels/{channel_id}/rotate-key",
+      "approval": {
+        "kind": "delete",
+        "title": {
+          "es": "Rotar la llave del canal {object.name}",
+          "en": "Rotate publishable key for channel {object.name}"
+        },
+        "where": {
+          "es": "Mensajería de {workspace.name}",
+          "en": "Messaging in {workspace.name}"
+        },
+        "loses": {
+          "es": "Invalida la llave actual del widget web de este canal",
+          "en": "Invalidates the current web widget key for this channel"
+        },
+        "object": {
+          "type": "channel",
+          "id_from": "arguments.channel_id"
+        }
+      },
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "write",
+        "data": ["org"],
+        "governance": "approval",
+        "primitive": "channels",
+        "purpose": "ai.danil.messaging:channel_rotate_key"
+      },
+      "description": "Emite una nueva llave pública para un canal Web e invalida la anterior.",
+      "input_schema": {
+        "type": "object",
+        "required": ["channel_id"],
+        "properties": {
+          "channel_id": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
     }
   ],
   "agent_connector": {
@@ -134,10 +607,79 @@
       }
     ]
   },
+  "events": [
+    {
+      "type": "ai.danil.agents.assistance.changed.v1",
+      "description": "Cambió quién atiende una conversación."
+    }
+  ],
+  "notifications": [
+    {
+      "key": "needs_human",
+      "opens_on": {
+        "event": "ai.danil.agents.assistance.changed.v1",
+        "when": {
+          "field": "state",
+          "in": [
+            "needs_human"
+          ]
+        }
+      },
+      "closes_on": [
+        {
+          "event": "ai.danil.agents.assistance.changed.v1"
+        }
+      ],
+      "subject": {
+        "type": "conversation",
+        "fallback": {
+          "es": "Un cliente",
+          "en": "A customer"
+        }
+      },
+      "title": {
+        "es": "{subject.name} necesita una persona",
+        "en": "{subject.name} needs a person"
+      },
+      "body": {
+        "es": "{var.reason}",
+        "en": "{var.reason}"
+      },
+      "variables": {
+        "reason": {
+          "field": "reason_code",
+          "labels": {
+            "customer_requested": {
+              "es": "Pidió hablar con una persona",
+              "en": "Asked to talk to a person"
+            },
+            "agent_unsure": {
+              "es": "La IA no está segura de qué responder",
+              "en": "The AI is not sure what to answer"
+            },
+            "out_of_scope": {
+              "es": "El tema está fuera de lo que atiende la IA",
+              "en": "The topic is outside what the AI handles"
+            }
+          }
+        }
+      },
+      "icon": "user-round",
+      "screen": "inbox",
+      "permission": "messaging:read",
+      "sound": true,
+      "group": {
+        "title": {
+          "es": "Necesitan una persona",
+          "en": "Need a person"
+        }
+      }
+    }
+  ],
   "permissions": {
     "hosts": ["edge.danil.ai", "messaging.danil.ai"],
     "danil_scopes": ["messaging:read", "messaging:send", "messaging:channels:manage"],
     "data": ["contacts_personal", "org"],
-    "effects": ["read", "external_send"]
+    "effects": ["read", "write", "external_send", "destructive"]
   }
 }

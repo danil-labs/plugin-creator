@@ -69,6 +69,54 @@ Declares how the plugin authenticates. Every manifest must include at least one 
 
 Declares external accounts, channels, or sites that an **organization admin** can connect and disconnect from Settings › Extensions (for example an OAuth calendar account or a messaging channel provider). Each connection references an entry in `auth[]` when credentials are required.
 
+### 2.6 Notices (`notifications[]`, optional)
+
+A notice is an entry in the Danil notification center. The bell, the phone permission, quiet hours and personal preferences belong to Danil and are the same for every plugin; your plugin only **declares** which notices it can raise. Adding one never requires a change in Danil.
+
+> **Availability:** the field is part of `extension-manifest-v1` and is validated today. The notification center itself is not published yet, so a declared notice has no visible effect until it is.
+
+Declare a notice only when **a person has to do something**. News, tips, promotions and "done" messages do not belong here.
+
+```json
+{
+  "events": [{ "type": "ai.danil.extensions.crm-studio.deal_approval.changed.v1" }],
+  "notifications": [
+    {
+      "key": "deal_needs_approval",
+      "opens_on": {
+        "event": "ai.danil.extensions.crm-studio.deal_approval.changed.v1",
+        "when": { "field": "state", "in": ["pending"] }
+      },
+      "closes_on": [{ "event": "ai.danil.extensions.crm-studio.deal_approval.changed.v1" }],
+      "subject": {
+        "type": "object",
+        "fallback": { "es": "Una oportunidad", "en": "A deal" },
+        "name_from": { "tool": "deal_get", "argument": "deal_id", "path": "name" }
+      },
+      "title": {
+        "es": "{subject.name} espera tu aprobación",
+        "en": "{subject.name} is waiting for your approval"
+      },
+      "icon": "badge-check",
+      "screen": "pipeline",
+      "permission": "crm-studio:read",
+      "sound": true,
+      "group": { "title": { "es": "Esperan tu aprobación", "en": "Waiting for your approval" } }
+    }
+  ]
+}
+```
+
+- **It always closes.** `closes_on` is required. An event that matches `opens_on` opens the notice; otherwise, one that matches `closes_on` closes it. In the example, any `state` other than `pending` closes it.
+- **The event carries codes, never content.** Send the subject id, a state and, if useful, a reason code or a number. Never send names, messages, addresses or free text. Translate codes with `variables.<name>.labels`; an unknown code shows the notice without `body`.
+- **Names are read by the viewer.** `{subject.name}` is resolved with the session of the person looking at the notice, through your own read tool (`name_from`, whose `axes.actor` must include `person`). If that fails, `fallback` is shown.
+- **Closed variables only:** `{subject.name}`, `{workspace.name}` and declared `{var.<name>}`. `title` does not accept `{var.*}`, and `group.title` accepts only `{count}` and `{workspace.name}`. Links are rejected.
+- **It opens your screen.** `screen` is one of your `ui.screens[].id`. Private plugins (`tier: "organization"`) use a screen drawn by Danil (`render: "declared"`), because they cannot ship an iframe.
+- **`permission`** limits who sees it to people holding that read scope. Without it, everyone with access to the workspace sees it (`first_party` plugins must declare it).
+- **Sound is the person's choice.** `sound: true` means it *may* sound; notices from plugins not published by Danil stay silent until the person allows them.
+- **You can only speak for yourself.** A plugin listens to its own events (`ai.danil.extensions.<slug>.*`), only in organizations where it is installed, and within a limit per plugin and organization. Danil shows your plugin's name next to each notice.
+- **Uninstalling cleans up.** Open notices close and their preferences disappear.
+
 ---
 
 ## 3. Base Danil axes (`axes_version: 1`)

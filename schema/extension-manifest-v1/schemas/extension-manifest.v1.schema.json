@@ -22,8 +22,13 @@
   "properties": {
     "manifest_version": {
       "oneOf": [
-        { "const": 1 },
-        { "type": "string", "pattern": "^1\\.[0-9]+$" }
+        {
+          "const": 1
+        },
+        {
+          "type": "string",
+          "pattern": "^1\\.[0-9]+$"
+        }
       ]
     },
     "id": {
@@ -44,21 +49,41 @@
     },
     "publisher": {
       "type": "object",
-      "required": ["id", "tier"],
+      "required": [
+        "id",
+        "tier"
+      ],
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
-        "tier": { "type": "string", "enum": ["first_party", "verified", "organization"] }
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "tier": {
+          "type": "string",
+          "enum": [
+            "first_party",
+            "verified",
+            "organization"
+          ]
+        }
       },
       "additionalProperties": false
     },
     "scope": {
       "type": "string",
-      "enum": ["horizontal", "vertical"]
+      "enum": [
+        "horizontal",
+        "vertical"
+      ]
     },
     "install_scope": {
       "type": "string",
       "description": "Alcance de instalación: organización (predeterminado) o personal (plugins locales de usuario como LibreOffice).",
-      "enum": ["organization", "personal"]
+      "enum": [
+        "organization",
+        "personal"
+      ]
     },
     "removable": {
       "type": "boolean"
@@ -92,12 +117,20 @@
     },
     "plan_minimum": {
       "type": "string",
-      "enum": ["free", "pro", "team", "enterprise"]
+      "enum": [
+        "free",
+        "pro",
+        "team",
+        "enterprise"
+      ]
     },
     "license": {
       "type": "object",
       "description": "Metadatos opcionales de licencia del software distribuido o descargado en espacio de usuario (p. ej. cumplimiento GPL con identificador SPDX y enlace HTTPS al código fuente correspondiente).",
-      "required": ["spdx", "source_url"],
+      "required": [
+        "spdx",
+        "source_url"
+      ],
       "properties": {
         "spdx": {
           "type": "string",
@@ -105,63 +138,106 @@
           "maxLength": 128,
           "pattern": "^[A-Za-z0-9][A-Za-z0-9.+-]*(?: (?:OR|AND|WITH) [A-Za-z0-9][A-Za-z0-9.+-]*)*$"
         },
-        "source_url": { "$ref": "#/$defs/httpsStandardUrl" }
+        "source_url": {
+          "$ref": "#/$defs/httpsStandardUrl"
+        }
       },
       "additionalProperties": false
     },
     "display": {
       "type": "object",
-      "required": ["name", "summary"],
+      "required": [
+        "name",
+        "summary"
+      ],
       "properties": {
-        "name": { "$ref": "#/$defs/localizedText" },
-        "summary": { "$ref": "#/$defs/localizedText" },
-        "icon": { "type": "string", "minLength": 1, "maxLength": 256 }
+        "name": {
+          "$ref": "#/$defs/localizedText"
+        },
+        "summary": {
+          "$ref": "#/$defs/localizedText"
+        },
+        "icon": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
       },
       "additionalProperties": false
     },
     "base": {
       "type": "object",
-      "required": ["axes_version"],
+      "required": [
+        "axes_version"
+      ],
       "properties": {
-        "axes_version": { "const": 1 }
+        "axes_version": {
+          "const": 1
+        }
       },
       "additionalProperties": false
     },
     "auth": {
       "type": "array",
       "minItems": 1,
-      "items": { "$ref": "#/$defs/authMethod" }
+      "items": {
+        "$ref": "#/$defs/authMethod"
+      }
     },
     "servers": {
       "type": "array",
-      "items": { "$ref": "#/$defs/serverSpec" }
+      "items": {
+        "$ref": "#/$defs/serverSpec"
+      }
     },
     "tools": {
       "type": "array",
-      "items": { "$ref": "#/$defs/toolSpec" }
+      "items": {
+        "$ref": "#/$defs/toolSpec"
+      }
     },
     "agent_connector": {
       "type": "object",
       "description": "Cara Canal: mini-MCP para agentes de canal. Queda dormida si la organización no tiene agente de canal.",
-      "required": ["tools"],
+      "required": [
+        "tools"
+      ],
       "properties": {
         "tools": {
           "type": "array",
-          "items": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
           "uniqueItems": true
         },
         "descriptions": {
           "type": "object",
-          "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 160 }
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
         },
         "constraints": {
           "type": "object",
           "properties": {
-            "max_calls_per_run": { "type": "integer", "minimum": 1, "maximum": 50 },
-            "end_user_fields_untrusted": { "type": "boolean" },
+            "max_calls_per_run": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "end_user_fields_untrusted": {
+              "type": "boolean"
+            },
             "reviewed_destructive_tools": {
               "type": "array",
-              "items": { "type": "string", "minLength": 1, "maxLength": 64 },
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
               "uniqueItems": true
             }
           },
@@ -174,10 +250,20 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["path"],
+        "required": [
+          "path"
+        ],
         "properties": {
-          "path": { "type": "string", "minLength": 1, "maxLength": 256 },
-          "title": { "type": "string", "minLength": 1, "maxLength": 128 }
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
         },
         "additionalProperties": false
       }
@@ -186,13 +272,25 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["name", "artifact"],
+        "required": [
+          "name",
+          "artifact"
+        ],
         "properties": {
-          "name": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$" },
-          "artifact": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+          },
+          "artifact": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
           "hosts": {
             "type": "array",
-            "items": { "$ref": "#/$defs/hostname" },
+            "items": {
+              "$ref": "#/$defs/hostname"
+            },
             "uniqueItems": true
           }
         },
@@ -203,24 +301,47 @@
       "type": "array",
       "description": "Cara CLI genérica: binarios ejecutables locales (artefacto verificado por SHA-256 o paquete npm con versión exacta) con broker HTTP local para credenciales selladas (auth kind=oauth2/secret) o binarios locales verificados sin broker (auth kind=none) (solo first_party y verified).",
       "maxItems": 8,
-      "items": { "$ref": "#/$defs/cliFace" }
+      "items": {
+        "$ref": "#/$defs/cliFace"
+      }
     },
     "artifacts": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "version", "targets"],
+        "required": [
+          "id",
+          "version",
+          "targets"
+        ],
         "properties": {
-          "id": { "type": "string", "minLength": 1, "maxLength": 64 },
-          "version": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
           "targets": {
             "type": "object",
             "additionalProperties": {
               "type": "object",
-              "required": ["url", "sha256"],
+              "required": [
+                "url",
+                "sha256"
+              ],
               "properties": {
-                "url": { "type": "string", "pattern": "^https://" },
-                "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+                "url": {
+                  "type": "string",
+                  "pattern": "^https://"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
               },
               "additionalProperties": false
             }
@@ -232,24 +353,60 @@
     "ui": {
       "type": "object",
       "description": "Cara UI: cinco lugares cerrados (rail, screens, viewers, chat, menus) en dos niveles: declarado (predeterminado y único para tier=organization) o iframe aislado (solo first_party y verified).",
-      "required": ["screens", "chat"],
+      "required": [
+        "screens",
+        "chat"
+      ],
       "properties": {
         "screens": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["id", "title"],
+            "required": [
+              "id",
+              "title"
+            ],
             "properties": {
-              "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
-              "title": { "$ref": "#/$defs/localizedText" },
-              "render": { "type": "string", "enum": ["declared", "iframe"] },
-              "entry": { "type": "string", "pattern": "^https://" },
-              "auth_mode": { "type": "string", "enum": ["bridge", "valet"] },
-              "view": { "$ref": "#/$defs/declaredView" },
-              "rail_slot": { "type": "string", "minLength": 1, "maxLength": 32 },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+              },
+              "title": {
+                "$ref": "#/$defs/localizedText"
+              },
+              "render": {
+                "type": "string",
+                "enum": [
+                  "declared",
+                  "iframe"
+                ]
+              },
+              "entry": {
+                "type": "string",
+                "pattern": "^https://"
+              },
+              "auth_mode": {
+                "type": "string",
+                "enum": [
+                  "bridge",
+                  "valet"
+                ]
+              },
+              "view": {
+                "$ref": "#/$defs/declaredView"
+              },
+              "rail_slot": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
               "tools": {
                 "type": "array",
-                "items": { "type": "string", "minLength": 1, "maxLength": 64 },
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
                 "uniqueItems": true
               }
             },
@@ -260,20 +417,50 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["id", "for_tools"],
+            "required": [
+              "id",
+              "for_tools"
+            ],
             "properties": {
-              "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
-              "render": { "type": "string", "enum": ["declared", "iframe"] },
-              "resource": { "type": "string", "pattern": "^ui://" },
-              "entry": { "type": "string", "pattern": "^https://" },
-              "view": { "$ref": "#/$defs/declaredView" },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+              },
+              "render": {
+                "type": "string",
+                "enum": [
+                  "declared",
+                  "iframe"
+                ]
+              },
+              "resource": {
+                "type": "string",
+                "pattern": "^ui://"
+              },
+              "entry": {
+                "type": "string",
+                "pattern": "^https://"
+              },
+              "view": {
+                "$ref": "#/$defs/declaredView"
+              },
               "for_tools": {
                 "type": "array",
-                "items": { "type": "string", "minLength": 1, "maxLength": 64 },
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
                 "minItems": 1,
                 "uniqueItems": true
               },
-              "auth_mode": { "type": "string", "enum": ["bridge", "valet"] }
+              "auth_mode": {
+                "type": "string",
+                "enum": [
+                  "bridge",
+                  "valet"
+                ]
+              }
             },
             "additionalProperties": false
           }
@@ -282,19 +469,25 @@
           "type": "array",
           "description": "Entradas del riel izquierdo declaradas por el plugin (aditivo en v1).",
           "maxItems": 10,
-          "items": { "$ref": "#/$defs/railEntry" }
+          "items": {
+            "$ref": "#/$defs/railEntry"
+          }
         },
         "viewers": {
           "type": "array",
           "description": "Visores o editores por tipo de archivo en el panel derecho (aditivo en v1).",
           "maxItems": 16,
-          "items": { "$ref": "#/$defs/viewerEntry" }
+          "items": {
+            "$ref": "#/$defs/viewerEntry"
+          }
         },
         "menus": {
           "type": "array",
           "description": "Colocación explícita en menús para acciones derivadas de tools[] con actor person (aditivo en v1).",
           "maxItems": 20,
-          "items": { "$ref": "#/$defs/menuEntry" }
+          "items": {
+            "$ref": "#/$defs/menuEntry"
+          }
         }
       },
       "additionalProperties": false
@@ -304,16 +497,40 @@
       "description": "Cara opcional Conexiones: qué permite conectar el plugin (canales, cuentas externas, sitios).",
       "items": {
         "type": "object",
-        "required": ["id", "kind", "title"],
+        "required": [
+          "id",
+          "kind",
+          "title"
+        ],
         "properties": {
-          "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
-          "kind": { "type": "string", "minLength": 1, "maxLength": 64 },
-          "title": { "$ref": "#/$defs/localizedText" },
-          "auth": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "title": {
+            "$ref": "#/$defs/localizedText"
+          },
+          "auth": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
           "providers": {
             "type": "array",
-            "items": { "type": "string", "minLength": 1, "maxLength": 64 },
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
             "uniqueItems": true
+          },
+          "prerequisite": {
+            "$ref": "#/$defs/connectionPrerequisite"
           }
         },
         "additionalProperties": false
@@ -323,12 +540,29 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["type"],
+        "required": [
+          "type"
+        ],
         "properties": {
-          "type": { "type": "string", "pattern": "^ai\\.danil\\.extensions\\.[a-z0-9_.-]+\\.v[0-9]+$" },
-          "description": { "type": "string", "maxLength": 200 }
+          "type": {
+            "type": "string",
+            "pattern": "^ai\\.danil\\.[a-z0-9_-]+\\.[a-z0-9_.-]+\\.v[0-9]+$",
+            "description": "`ai.danil.extensions.<slug>.<hecho>.v<n>` en todo plugin. Un plugin first_party puede declarar además un hecho de un servicio del núcleo: `ai.danil.<servicio>.<hecho>.v<n>`."
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 200
+          }
         },
         "additionalProperties": false
+      }
+    },
+    "notifications": {
+      "type": "array",
+      "description": "Avisos que el plugin puede dar en la campana de Danil (aditivo en v1). Cada uno existe porque alguien tiene que hacer algo: siempre declara qué hecho lo cierra.",
+      "maxItems": 20,
+      "items": {
+        "$ref": "#/$defs/notificationSpec"
       }
     },
     "billing": {
@@ -338,10 +572,20 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["id", "unit"],
+            "required": [
+              "id",
+              "unit"
+            ],
             "properties": {
-              "id": { "type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,63}$" },
-              "unit": { "type": "string", "minLength": 1, "maxLength": 32 }
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_.-]{0,63}$"
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              }
             },
             "additionalProperties": false
           }
@@ -351,21 +595,36 @@
     },
     "permissions": {
       "type": "object",
-      "required": ["hosts", "danil_scopes", "data", "effects"],
+      "required": [
+        "hosts",
+        "danil_scopes",
+        "data",
+        "effects"
+      ],
       "properties": {
         "hosts": {
           "type": "array",
-          "items": { "$ref": "#/$defs/hostname" },
+          "items": {
+            "$ref": "#/$defs/hostname"
+          },
           "uniqueItems": true
         },
         "danil_scopes": {
           "type": "array",
-          "items": { "type": "string", "minLength": 1, "maxLength": 96 },
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
           "uniqueItems": true
         },
         "data": {
           "type": "array",
-          "items": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
           "uniqueItems": true
         },
         "effects": {
@@ -380,19 +639,42 @@
     },
     "integrity": {
       "type": "object",
-      "required": ["bundle_sha256", "signatures"],
+      "required": [
+        "bundle_sha256",
+        "signatures"
+      ],
       "properties": {
-        "bundle_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "bundle_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
         "signatures": {
           "type": "array",
           "minItems": 1,
           "items": {
             "type": "object",
-            "required": ["by", "kid", "jws"],
+            "required": [
+              "by",
+              "kid",
+              "jws"
+            ],
             "properties": {
-              "by": { "type": "string", "enum": ["publisher", "danil-registry"] },
-              "kid": { "type": "string", "minLength": 1, "maxLength": 128 },
-              "jws": { "type": "string", "minLength": 16 }
+              "by": {
+                "type": "string",
+                "enum": [
+                  "publisher",
+                  "danil-registry"
+                ]
+              },
+              "kid": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "jws": {
+                "type": "string",
+                "minLength": 16
+              }
             },
             "additionalProperties": false
           }
@@ -405,10 +687,20 @@
   "$defs": {
     "localizedText": {
       "type": "object",
-      "required": ["es"],
+      "required": [
+        "es"
+      ],
       "properties": {
-        "es": { "type": "string", "minLength": 1, "maxLength": 240 },
-        "en": { "type": "string", "minLength": 1, "maxLength": 240 }
+        "es": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "en": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        }
       },
       "additionalProperties": false
     },
@@ -427,12 +719,20 @@
     },
     "cliBinarySpec": {
       "type": "object",
-      "required": ["name"],
+      "required": [
+        "name"
+      ],
       "properties": {
-        "name": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+        },
         "npm": {
           "type": "object",
-          "required": ["package", "version"],
+          "required": [
+            "package",
+            "version"
+          ],
           "properties": {
             "package": {
               "type": "string",
@@ -470,281 +770,601 @@
       "additionalProperties": false
     },
     "cliBrokerSpec": {
-      "type": "object",
-      "description": "Broker HTTP local para credenciales selladas. Exige exactamente una forma de inyectar la URL base del broker: `base_url_env` (variable de entorno) o `base_url_flag` (flag CLI como `--api-base`).",
-      "required": ["upstream_base_url", "token_env"],
-      "properties": {
-        "upstream_base_url": { "$ref": "#/$defs/httpsStandardUrl" },
-        "base_url_env": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$" },
-        "base_url_flag": {
-          "type": "string",
-          "description": "Flag CLI que recibe la URL base del broker HTTP local (p. ej. `--api-base`), alternativa mutuamente excluyente a `base_url_env`.",
-          "pattern": "^--[a-z][a-z0-9_-]{0,61}$"
+      "oneOf": [
+        {
+          "$ref": "#/$defs/cliStandardBrokerSpec"
         },
-        "token_env": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$" },
-        "auth_header": {
-          "type": "string",
-          "description": "Cabecera HTTP de autenticación hacia el upstream (predeterminado: Authorization).",
-          "pattern": "^[A-Za-z][A-Za-z0-9-]{0,63}$"
-        },
-        "auth_prefix": {
-          "type": "string",
-          "description": "Prefijo del valor de autenticación (predeterminado: 'Bearer '; solo ASCII imprimible sin controles ni CRLF).",
-          "maxLength": 32,
-          "pattern": "^[\\x20-\\x7E]{0,32}$"
-        },
-        "strip_env": {
-          "type": "array",
-          "maxItems": 16,
-          "uniqueItems": true,
-          "items": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$" }
-        },
-        "isolated_config_env": {
-          "type": "array",
-          "maxItems": 8,
-          "uniqueItems": true,
-          "items": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$" }
-        },
-        "blocked_subcommands": {
-          "type": "array",
-          "maxItems": 32,
-          "uniqueItems": true,
-          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$" }
-        },
-        "denied_path_prefixes": {
-          "type": "array",
-          "maxItems": 64,
-          "uniqueItems": true,
-          "items": { "type": "string", "pattern": "^/[A-Za-z0-9._/-]{1,128}$" }
-        },
-        "denied_path_patterns": {
-          "type": "array",
-          "maxItems": 32,
-          "uniqueItems": true,
-          "items": { "type": "string", "minLength": 1, "maxLength": 256 }
-        },
-        "account_discovery": {
+        {
+          "$ref": "#/$defs/cliGitHttpsBrokerSpec"
+        }
+      ]
+    },
+    "cliFace": {
+      "oneOf": [
+        {
           "type": "object",
-          "required": ["path", "env", "result_path"],
+          "required": [
+            "id",
+            "auth",
+            "binaries"
+          ],
           "properties": {
-            "path": { "type": "string", "pattern": "^/[A-Za-z0-9._/-]{1,128}$" },
-            "env": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$" },
-            "result_path": { "type": "string", "pattern": "^[A-Za-z0-9_.-]{1,64}$" },
-            "pin_scope_prefix": { "type": "string", "pattern": "^/[A-Za-z0-9._/{}-]{1,128}$" }
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+            },
+            "auth": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+            },
+            "binaries": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": {
+                "$ref": "#/$defs/cliBinarySpec"
+              }
+            },
+            "broker": {
+              "$ref": "#/$defs/cliStandardBrokerSpec"
+            }
           },
           "additionalProperties": false
         },
-        "confirm_destructive": {
-          "type": "array",
-          "maxItems": 32,
-          "items": {
-            "type": "object",
-            "required": ["method", "path_pattern"],
-            "properties": {
-              "method": { "type": "string", "enum": ["POST", "PUT", "PATCH", "DELETE"] },
-              "path_pattern": { "type": "string", "minLength": 1, "maxLength": 256 }
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "auth",
+            "binaries",
+            "broker"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,63}$"
             },
-            "additionalProperties": false
+            "auth": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+            },
+            "binaries": {
+              "type": "array",
+              "maxItems": 0,
+              "items": {
+                "$ref": "#/$defs/cliBinarySpec"
+              }
+            },
+            "broker": {
+              "$ref": "#/$defs/cliGitHttpsBrokerSpec"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "auth",
+            "binaries",
+            "broker"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+            },
+            "auth": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+            },
+            "binaries": {
+              "type": "array",
+              "maxItems": 0,
+              "items": {
+                "$ref": "#/$defs/cliBinarySpec"
+              }
+            },
+            "broker": {
+              "if": {
+                "type": "object",
+                "required": [
+                  "base_url_env",
+                  "allowed_path_patterns"
+                ]
+              },
+              "then": {
+                "$ref": "#/$defs/cliStandardBrokerSpec"
+              },
+              "else": {
+                "not": {}
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "authPermissions": {
+      "type": "array",
+      "description": "Explicación para personas de los permisos que pide la conexión (solo auth oauth2 y mcp_oauth). El orden del arreglo es el de pantalla. La interfaz muestra estas etiquetas y nunca los scopes.",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "required": [
+          "scopes",
+          "label"
+        ],
+        "properties": {
+          "scopes": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96
+            }
+          },
+          "label": {
+            "$ref": "#/$defs/localizedText"
           }
         },
-        "max_body_bytes": {
-          "type": "integer",
-          "minimum": 1024,
-          "maximum": 104857600
-        }
-      },
-      "if": {
-        "required": ["base_url_env"]
-      },
-      "then": {
-        "not": { "required": ["base_url_flag"] }
-      },
-      "else": {
-        "required": ["base_url_flag"]
-      },
-      "additionalProperties": false
-    },
-    "cliFace": {
-      "type": "object",
-      "required": ["id", "auth", "binaries"],
-      "properties": {
-        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
-        "auth": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
-        "binaries": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 16,
-          "items": { "$ref": "#/$defs/cliBinarySpec" }
-        },
-        "broker": { "$ref": "#/$defs/cliBrokerSpec" }
-      },
-      "additionalProperties": false
+        "additionalProperties": false
+      }
     },
     "authMethod": {
-      "type": "object",
-      "required": ["id", "kind"],
-      "properties": {
-        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
-        "kind": { "type": "string", "enum": ["danil", "oauth2", "secret", "platform_account", "none"] },
-        "audience": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "scopes": {
-          "type": "array",
-          "items": { "type": "string", "minLength": 1, "maxLength": 96 },
-          "uniqueItems": true
-        },
-        "provider": { "type": "string", "minLength": 1, "maxLength": 64 },
-        "account_header": {
-          "type": "string",
-          "description": "Cabecera HTTP inyectada por credentials con el identificador de cuenta conectada en auth kind=platform_account (p. ej. `Stripe-Account`); reservado a publisher.tier=first_party.",
-          "pattern": "^[A-Za-z][A-Za-z0-9-]{0,63}$"
-        },
-        "slots": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": ["name", "inject"],
-            "properties": {
-              "name": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
-              "inject": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "kind"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "danil",
+                "oauth2",
+                "secret",
+                "none"
+              ]
+            },
+            "audience": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "permissions": {
+              "$ref": "#/$defs/authPermissions"
+            },
+            "scopes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 96
+              },
+              "uniqueItems": true
+            },
+            "provider": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "slots": {
+              "type": "array",
+              "items": {
                 "type": "object",
-                "required": ["as", "name"],
+                "required": [
+                  "name",
+                  "inject"
+                ],
                 "properties": {
-                  "as": { "type": "string", "enum": ["header", "query", "bearer"] },
-                  "name": { "type": "string", "minLength": 1, "maxLength": 64 }
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+                  },
+                  "inject": {
+                    "type": "object",
+                    "required": [
+                      "as",
+                      "name"
+                    ],
+                    "properties": {
+                      "as": {
+                        "type": "string",
+                        "enum": [
+                          "header",
+                          "query",
+                          "bearer"
+                        ]
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      }
+                    },
+                    "additionalProperties": false
+                  }
                 },
                 "additionalProperties": false
               }
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Autenticación OAuth 2.1 genérica para servidores MCP remotos con descubrimiento RFC 9728/8414, registro dinámico RFC 7591 y PKCE S256 en credentials. Reglas de host separadas: (1) el access_token solo se envía al recurso servers[].remote_url (pinning RFC 8707); (2) los endpoints de descubrimiento, registro, token y revocación se resuelven desde metadatos bajo HTTPS público estricto, verificación exacta de resource/issuer, bloqueo de IPs privadas y *.danil.ai y sin redirecciones automáticas. Si scopes se omite, credentials omite el parámetro scope (no solicita todos los scopes_supported del AS). Reservado a first_party y verified.",
+          "required": [
+            "id",
+            "kind"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,63}$"
             },
-            "additionalProperties": false
-          }
+            "kind": {
+              "const": "mcp_oauth"
+            },
+            "permissions": {
+              "$ref": "#/$defs/authPermissions"
+            },
+            "scopes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 96
+              },
+              "uniqueItems": true
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "kind",
+            "provider",
+            "account_header"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+            },
+            "kind": {
+              "const": "platform_account"
+            },
+            "provider": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "account_header": {
+              "type": "string",
+              "description": "Cabecera HTTP inyectada por credentials con el identificador de cuenta conectada en auth kind=platform_account (p. ej. `Stripe-Account`); reservado a publisher.tier=first_party.",
+              "pattern": "^[A-Za-z][A-Za-z0-9-]{0,63}$"
+            },
+            "scopes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 96
+              },
+              "uniqueItems": true
+            }
+          },
+          "additionalProperties": false
         }
-      },
-      "if": {
-        "required": ["kind"],
-        "properties": { "kind": { "const": "platform_account" } }
-      },
-      "then": {
-        "required": ["provider", "account_header"],
-        "not": { "required": ["slots"] }
-      },
-      "else": {
-        "not": { "required": ["account_header"] }
-      },
-      "additionalProperties": false
+      ]
     },
     "remoteMcpPaymentTool": {
       "type": "object",
       "description": "Herramienta remota de un servidor remote_mcp clasificada con efecto de dinero (payment + approval en modo live). Las herramientas no listadas en payment_tools valen como write.",
-      "required": ["name", "action"],
+      "required": [
+        "name",
+        "action"
+      ],
       "properties": {
-        "name": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9_.:/-]{1,128}$" },
-        "action": { "type": "string", "minLength": 1, "maxLength": 120 }
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9_.:/-]{1,128}$"
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
       },
       "additionalProperties": false
     },
     "serverSpec": {
       "type": "object",
-      "required": ["id", "runtime", "auth"],
+      "required": [
+        "id",
+        "runtime",
+        "auth"
+      ],
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+        },
         "runtime": {
           "type": "string",
-          "enum": ["http_template", "remote_mcp", "service", "worker", "local_stdio", "danil_api"]
+          "enum": [
+            "http_template",
+            "remote_mcp",
+            "service",
+            "worker",
+            "local_stdio",
+            "danil_api"
+          ]
         },
         "auth": {
           "oneOf": [
-            { "type": "string", "minLength": 1, "maxLength": 64 },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
             {
               "type": "array",
               "minItems": 1,
               "uniqueItems": true,
-              "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
             }
           ]
         },
-        "base_url": { "type": "string", "pattern": "^https://" },
-        "remote_url": { "type": "string", "pattern": "^https://" },
+        "base_url": {
+          "type": "string",
+          "pattern": "^https://"
+        },
+        "remote_url": {
+          "type": "string",
+          "pattern": "^https://"
+        },
         "payment_tools": {
           "type": "array",
-          "description": "Solo en runtime=remote_mcp: lista declarativa de herramientas de dinero ({ name, action }) sujetas a efecto payment + governance=approval en modo live. Las no listadas valen como write; cualquier cambio en tools/list remoto dispara 409 remote_mcp_tools_drifted / needs_review.",
+          "description": "Solo en runtime=remote_mcp: lista declarativa de herramientas de dinero ({ name, action }) sujetas a efecto payment + governance=approval en modo live (y nunca relajan una señal destructiva explícita en modo test). Cualquier herramienta no listada sin readOnlyHint=true ni destructiveHint=false asume destructiveHint=true por especificación MCP; las anotaciones entran en tools_sha256 y cualquier cambio en tools/list remoto dispara 409 remote_mcp_tools_drifted.",
           "maxItems": 64,
           "uniqueItems": true,
-          "items": { "$ref": "#/$defs/remoteMcpPaymentTool" }
+          "items": {
+            "$ref": "#/$defs/remoteMcpPaymentTool"
+          }
         },
-        "openapi": { "type": "string", "minLength": 1, "maxLength": 256 },
-        "worker_name": { "type": "string", "minLength": 1, "maxLength": 64 },
-        "artifact": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "destructive_tools": {
+          "type": "array",
+          "description": "Solo en runtime=remote_mcp: lista declarativa de herramientas destructivas ({ name, action }) sujetas a efecto destructive + governance=approval en cualquier modo (y 403 en agent_run). Además, annotations.destructiveHint=true o la ausencia de readOnlyHint=true y destructiveHint=false (incluso si annotations falta) endurece automáticamente a destructive + approval (monotónico: destructiveHint=false nunca relaja una entrada declarada).",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/remoteMcpPaymentTool"
+          }
+        },
+        "org_rate_limit": {
+          "type": "object",
+          "description": "Solo en runtime=http_template: tope de llamadas por organización en ventanas fijas de window_seconds. Sin max_requests no hay tope (valor pendiente de medición), pero el Hub cuenta las llamadas y respeta el Retry-After de un 429 del proveedor para esa organización.",
+          "required": [
+            "window_seconds"
+          ],
+          "properties": {
+            "window_seconds": {
+              "type": "integer",
+              "minimum": 60,
+              "maximum": 86400
+            },
+            "max_requests": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000
+            }
+          },
+          "additionalProperties": false
+        },
+        "openapi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "worker_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "artifact": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
         "command": {
           "type": "array",
-          "items": { "type": "string", "minLength": 1 },
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
           "minItems": 1
         },
-        "launch_per": { "type": "string", "enum": ["task", "workspace"] }
+        "launch_per": {
+          "type": "string",
+          "enum": [
+            "task",
+            "workspace"
+          ]
+        }
       },
       "if": {
-        "required": ["runtime"],
-        "properties": { "runtime": { "const": "remote_mcp" } }
+        "required": [
+          "runtime"
+        ],
+        "properties": {
+          "runtime": {
+            "const": "remote_mcp"
+          }
+        }
       },
       "else": {
-        "not": { "required": ["payment_tools"] }
+        "not": {
+          "required": [
+            "payment_tools"
+          ]
+        }
       },
       "additionalProperties": false
     },
     "httpMethod": {
       "type": "string",
-      "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"]
+      "enum": [
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ]
     },
     "httpTemplateFixed": {
       "type": "object",
       "description": "Modo plantilla fija de http_template: método y ruta fijos con placeholders.",
-      "required": ["method", "base_url", "path_template"],
+      "required": [
+        "method",
+        "base_url",
+        "path_template"
+      ],
       "properties": {
-        "method": { "$ref": "#/$defs/httpMethod" },
-        "base_url": { "type": "string", "pattern": "^https://" },
-        "path_template": { "type": "string", "pattern": "^/" },
-        "query_template": { "type": "object" },
-        "headers_template": { "type": "object" },
-        "body_template": { "type": "object" },
-        "allowed_param_headers": { "type": "array", "items": { "type": "string" } },
-        "auth_mode": { "type": "string", "enum": ["connection", "none"] },
-        "auth_slot": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
-        "allowed_methods": { "not": {} },
-        "path_prefix": { "not": {} },
-        "denied_path_prefixes": { "not": {} },
-        "denied_path_patterns": { "not": {} },
-        "derive_class_from_method": { "not": {} },
-        "payment_routes": { "not": {} }
+        "method": {
+          "$ref": "#/$defs/httpMethod"
+        },
+        "base_url": {
+          "type": "string",
+          "pattern": "^https://"
+        },
+        "path_template": {
+          "type": "string",
+          "pattern": "^/"
+        },
+        "query_template": {
+          "type": "object"
+        },
+        "headers_template": {
+          "type": "object"
+        },
+        "body_template": {
+          "type": "object"
+        },
+        "allowed_param_headers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "auth_mode": {
+          "type": "string",
+          "enum": [
+            "connection",
+            "none"
+          ]
+        },
+        "auth_slot": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+        },
+        "allowed_methods": {
+          "not": {}
+        },
+        "path_prefix": {
+          "not": {}
+        },
+        "denied_path_prefixes": {
+          "not": {}
+        },
+        "denied_path_patterns": {
+          "not": {}
+        },
+        "allowed_path_patterns": {
+          "not": {}
+        },
+        "denied_body_keys": {
+          "not": {}
+        },
+        "derive_class_from_method": {
+          "not": {}
+        },
+        "payment_routes": {
+          "not": {}
+        }
       },
       "additionalProperties": true
     },
     "httpTemplatePaymentRoute": {
       "type": "object",
       "description": "Ruta de dinero declarada en una herramienta API genérica con derive_class_from_method=true; su coincidencia deriva class='payment' y exige aprobación humana en modo live.",
-      "required": ["method", "path_pattern"],
+      "required": [
+        "method",
+        "path_pattern"
+      ],
       "properties": {
-        "method": { "type": "string", "enum": ["POST", "PUT", "PATCH", "DELETE"] },
+        "method": {
+          "type": "string",
+          "enum": [
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+          ]
+        },
         "path_pattern": {
           "type": "string",
           "minLength": 1,
           "maxLength": 256,
           "pattern": "^[^\\x00-\\x1f\\x7f]+$"
         },
-        "action": { "type": "string", "minLength": 1, "maxLength": 120 }
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
       },
       "additionalProperties": false
     },
     "httpTemplateGenericApi": {
       "type": "object",
       "description": "Modo API genérica acotada a host y prefijo de ruta (solo publisher.tier=first_party o verified; mutuamente excluyente con method/path_template). Opcionalmente deriva class por llamada (`derive_class_from_method=true`: GET -> read, `payment_routes` -> payment, resto -> write).",
-      "required": ["base_url", "allowed_methods", "path_prefix"],
+      "required": [
+        "base_url",
+        "allowed_methods",
+        "path_prefix"
+      ],
       "properties": {
-        "base_url": { "$ref": "#/$defs/httpsStandardUrl" },
+        "base_url": {
+          "$ref": "#/$defs/httpsStandardUrl"
+        },
         "allowed_methods": {
           "type": "array",
           "minItems": 1,
           "maxItems": 5,
           "uniqueItems": true,
-          "items": { "$ref": "#/$defs/httpMethod" }
+          "items": {
+            "$ref": "#/$defs/httpMethod"
+          }
         },
         "path_prefix": {
           "type": "string",
@@ -761,7 +1381,9 @@
           "description": "Rutas de dinero declaradas por el manifiesto que derivan class='payment' (y disparan 409 approval_required en modo live). Exige derive_class_from_method=true y axes.governance='approval'.",
           "maxItems": 64,
           "uniqueItems": true,
-          "items": { "$ref": "#/$defs/httpTemplatePaymentRoute" }
+          "items": {
+            "$ref": "#/$defs/httpTemplatePaymentRoute"
+          }
         },
         "denied_path_prefixes": {
           "type": "array",
@@ -785,33 +1407,198 @@
             "pattern": "^[^\\x00-\\x1f\\x7f]+$"
           }
         },
-        "headers_template": { "type": "object" },
-        "auth_mode": { "type": "string", "enum": ["connection", "none"] },
-        "auth_slot": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" }
+        "allowed_path_patterns": {
+          "type": "array",
+          "description": "Si está, la ruta decodificada (sin distinguir mayúsculas) debe casar completa (`^(?:patrón)$`) con alguno; cada patrón debe estar anclado con `^` al inicio y `$` sin escapar al final.",
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 256,
+            "pattern": "^\\^(?:[^\\x00-\\x1f\\x7f]*[^\\x00-\\x1f\\x7f\\\\])?(?:\\\\\\\\)*\\$$"
+          }
+        },
+        "denied_body_keys": {
+          "type": "array",
+          "description": "Claves que el cuerpo no puede llevar a ninguna profundidad, sin distinguir mayúsculas.",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+        },
+        "headers_template": {
+          "type": "object"
+        },
+        "auth_mode": {
+          "type": "string",
+          "enum": [
+            "connection",
+            "none"
+          ]
+        },
+        "auth_slot": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+        }
       },
       "if": {
-        "required": ["payment_routes"]
+        "required": [
+          "payment_routes"
+        ]
       },
       "then": {
-        "required": ["derive_class_from_method"]
+        "required": [
+          "derive_class_from_method"
+        ]
+      },
+      "additionalProperties": false
+    },
+    "approvalLocalizedText": {
+      "type": "object",
+      "description": "Texto localizado plano (es/en, máximo 160 caracteres, sin saltos de línea ni controles) para tarjetas de aprobación. Las variables permitidas son exclusivamente {arguments.*}, {object.*}, {workspace.name} y {organization.name}; el servidor inserta los valores como texto plano sin Markdown ni enlaces.",
+      "required": [
+        "es"
+      ],
+      "properties": {
+        "es": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "pattern": "^[^\\r\\n\\u0000-\\u001f\\u007f]+$"
+        },
+        "en": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "pattern": "^[^\\r\\n\\u0000-\\u001f\\u007f]+$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "toolApprovalObject": {
+      "type": "object",
+      "description": "Objeto objetivo de la acción de peligro para que el servidor resuelva y verifique su nombre real.",
+      "required": [
+        "type",
+        "id_from"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+        },
+        "id_from": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 128,
+          "pattern": "^arguments\\.[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)*$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "toolApproval": {
+      "type": "object",
+      "description": "Bloque declarativo v1 de aprobación para herramientas de peligro (class=destructive|payment o axes.governance=approval). Obligatorio en herramientas de peligro de publisher.tier=first_party|verified; prohibido en herramientas que no son de peligro.",
+      "required": [
+        "kind",
+        "title"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "Tipo de peligro declarado. En v1 los manifiestos solo emiten delete, send o money; install_plugin queda reservado en el enum y no se emite en v1 (las propuestas siguen por /v1/extensions/proposals). Los clientes tratan cualquier kind desconocido con el resumen genérico.",
+          "enum": [
+            "delete",
+            "send",
+            "money",
+            "install_plugin"
+          ]
+        },
+        "title": {
+          "$ref": "#/$defs/approvalLocalizedText"
+        },
+        "where": {
+          "$ref": "#/$defs/approvalLocalizedText"
+        },
+        "loses": {
+          "$ref": "#/$defs/approvalLocalizedText"
+        },
+        "object": {
+          "$ref": "#/$defs/toolApprovalObject"
+        }
       },
       "additionalProperties": false
     },
     "toolSpec": {
       "type": "object",
-      "required": ["name", "server", "class", "idempotent", "axes", "description", "input_schema"],
+      "required": [
+        "name",
+        "server",
+        "class",
+        "idempotent",
+        "axes",
+        "description",
+        "input_schema"
+      ],
       "properties": {
-        "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
-        "server": { "type": "string", "minLength": 1, "maxLength": 64 },
-        "class": { "type": "string", "enum": ["read", "write", "payment", "destructive"] },
-        "idempotent": { "type": "boolean" },
-        "auth": { "type": "string", "minLength": 1, "maxLength": 64 },
-        "operation": { "type": "string", "minLength": 1, "maxLength": 256 },
-        "remote_tool": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        "server": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "class": {
+          "type": "string",
+          "enum": [
+            "read",
+            "write",
+            "payment",
+            "destructive"
+          ]
+        },
+        "idempotent": {
+          "type": "boolean"
+        },
+        "general_purpose": {
+          "type": "boolean",
+          "description": "Declara que la herramienta es de propósito general (p. ej. ejecuta cualquier operación de una API); true exige que sea herramienta de peligro."
+        },
+        "approval": {
+          "$ref": "#/$defs/toolApproval"
+        },
+        "auth": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "operation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "remote_tool": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
         "http_template": {
           "oneOf": [
-            { "$ref": "#/$defs/httpTemplateFixed" },
-            { "$ref": "#/$defs/httpTemplateGenericApi" }
+            {
+              "$ref": "#/$defs/httpTemplateFixed"
+            },
+            {
+              "$ref": "#/$defs/httpTemplateGenericApi"
+            }
           ]
         },
         "axes": {
@@ -827,89 +1614,216 @@
           "maxItems": 32,
           "uniqueItems": true
         },
-        "description": { "type": "string", "minLength": 1, "maxLength": 160 },
-        "help": { "type": "string", "minLength": 1, "maxLength": 4096 },
-        "input_schema": { "type": "object" },
-        "output_schema": { "type": "object" },
-        "meter": { "type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,63}$" }
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "help": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "input_schema": {
+          "type": "object"
+        },
+        "output_schema": {
+          "type": "object"
+        },
+        "meter": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_.-]{0,63}$"
+        }
       },
       "additionalProperties": false
     },
     "railBadge": {
       "type": "object",
-      "required": ["source"],
+      "required": [
+        "source"
+      ],
       "properties": {
-        "source": { "type": "string", "enum": ["bridge", "messaging_unread"] }
+        "source": {
+          "type": "string",
+          "enum": [
+            "bridge",
+            "messaging_unread"
+          ]
+        }
       },
       "additionalProperties": false
     },
     "railEntry": {
       "type": "object",
-      "required": ["id", "label", "icon", "screen"],
+      "required": [
+        "id",
+        "label",
+        "icon",
+        "screen"
+      ],
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
-        "label": { "$ref": "#/$defs/localizedText" },
-        "icon": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
-        "screen": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
-        "badge": { "$ref": "#/$defs/railBadge" }
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+        },
+        "label": {
+          "$ref": "#/$defs/localizedText"
+        },
+        "icon": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,63}$"
+        },
+        "screen": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+        },
+        "badge": {
+          "$ref": "#/$defs/railBadge"
+        }
       },
       "additionalProperties": false
     },
     "declaredField": {
       "type": "object",
-      "required": ["key", "label"],
+      "required": [
+        "key",
+        "label"
+      ],
       "properties": {
-        "key": { "type": "string", "minLength": 1, "maxLength": 96 },
-        "label": { "$ref": "#/$defs/localizedText" },
-        "kind": { "type": "string", "enum": ["text", "number", "currency", "badge", "image", "date", "boolean", "select", "textarea"] },
-        "required": { "type": "boolean" },
-        "placeholder": { "$ref": "#/$defs/localizedText" },
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96
+        },
+        "label": {
+          "$ref": "#/$defs/localizedText"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "text",
+            "number",
+            "currency",
+            "badge",
+            "image",
+            "date",
+            "boolean",
+            "select",
+            "textarea"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "placeholder": {
+          "$ref": "#/$defs/localizedText"
+        },
         "options": {
           "type": "array",
           "maxItems": 50,
-          "items": { "type": "string", "minLength": 1, "maxLength": 120 }
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
         }
       },
       "additionalProperties": false
     },
     "declaredAction": {
       "type": "object",
-      "required": ["id", "label", "tool"],
+      "required": [
+        "id",
+        "label",
+        "tool"
+      ],
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
-        "label": { "$ref": "#/$defs/localizedText" },
-        "tool": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
-        "icon": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" }
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+        },
+        "label": {
+          "$ref": "#/$defs/localizedText"
+        },
+        "tool": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        "icon": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,63}$"
+        }
       },
       "additionalProperties": false
     },
     "declaredView": {
       "type": "object",
       "description": "Vista declarativa nivel 2: el plugin solo aporta datos y esquema; la app renderiza con sus propios componentes y tema.",
-      "required": ["component"],
+      "required": [
+        "component"
+      ],
       "properties": {
-        "component": { "type": "string", "enum": ["table", "form", "card", "list"] },
-        "tool": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
-        "data_path": { "type": "string", "minLength": 1, "maxLength": 96 },
-        "title_field": { "type": "string", "minLength": 1, "maxLength": 96 },
-        "subtitle_field": { "type": "string", "minLength": 1, "maxLength": 96 },
-        "image_field": { "type": "string", "minLength": 1, "maxLength": 96 },
-        "badge_field": { "type": "string", "minLength": 1, "maxLength": 96 },
-        "empty_message": { "$ref": "#/$defs/localizedText" },
+        "component": {
+          "type": "string",
+          "enum": [
+            "table",
+            "form",
+            "card",
+            "list"
+          ]
+        },
+        "tool": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        "data_path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96
+        },
+        "title_field": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96
+        },
+        "subtitle_field": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96
+        },
+        "image_field": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96
+        },
+        "badge_field": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96
+        },
+        "empty_message": {
+          "$ref": "#/$defs/localizedText"
+        },
         "columns": {
           "type": "array",
           "maxItems": 32,
-          "items": { "$ref": "#/$defs/declaredField" }
+          "items": {
+            "$ref": "#/$defs/declaredField"
+          }
         },
         "fields": {
           "type": "array",
           "maxItems": 32,
-          "items": { "$ref": "#/$defs/declaredField" }
+          "items": {
+            "$ref": "#/$defs/declaredField"
+          }
         },
         "actions": {
           "type": "array",
           "maxItems": 8,
-          "items": { "$ref": "#/$defs/declaredAction" }
+          "items": {
+            "$ref": "#/$defs/declaredAction"
+          }
         }
       },
       "additionalProperties": false
@@ -917,33 +1831,74 @@
     "viewerEntry": {
       "type": "object",
       "description": "Visor o editor por tipo de archivo en el panel derecho.",
-      "required": ["id", "title", "icon"],
+      "required": [
+        "id",
+        "title",
+        "icon"
+      ],
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
-        "title": { "$ref": "#/$defs/localizedText" },
-        "icon": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+        },
+        "title": {
+          "$ref": "#/$defs/localizedText"
+        },
+        "icon": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,63}$"
+        },
         "extensions": {
           "type": "array",
           "minItems": 1,
           "maxItems": 20,
           "uniqueItems": true,
-          "items": { "type": "string", "pattern": "^\\.[a-z0-9]{1,16}$" }
+          "items": {
+            "type": "string",
+            "pattern": "^\\.[a-z0-9]{1,16}$"
+          }
         },
         "mime_types": {
           "type": "array",
           "minItems": 1,
           "maxItems": 20,
           "uniqueItems": true,
-          "items": { "type": "string", "pattern": "^[a-z0-9.+-]+/[a-z0-9.+_-]+$" }
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9.+-]+/[a-z0-9.+_-]+$"
+          }
         },
-        "render": { "type": "string", "enum": ["declared", "iframe"] },
-        "entry": { "type": "string", "pattern": "^https://" },
-        "auth_mode": { "type": "string", "enum": ["bridge", "valet"] },
-        "view": { "$ref": "#/$defs/declaredView" },
-        "read_only": { "type": "boolean" },
+        "render": {
+          "type": "string",
+          "enum": [
+            "declared",
+            "iframe"
+          ]
+        },
+        "entry": {
+          "type": "string",
+          "pattern": "^https://"
+        },
+        "auth_mode": {
+          "type": "string",
+          "enum": [
+            "bridge",
+            "valet"
+          ]
+        },
+        "view": {
+          "$ref": "#/$defs/declaredView"
+        },
+        "read_only": {
+          "type": "boolean"
+        },
         "tools": {
           "type": "array",
-          "items": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
           "uniqueItems": true
         }
       },
@@ -952,13 +1907,626 @@
     "menuEntry": {
       "type": "object",
       "description": "Acción de menú derivada de una herramienta declarada con actor person.",
-      "required": ["id", "tool", "place"],
+      "required": [
+        "id",
+        "tool",
+        "place"
+      ],
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
-        "tool": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
-        "label": { "$ref": "#/$defs/localizedText" },
-        "icon": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
-        "place": { "type": "string", "enum": ["command_palette", "file_context", "chat_action"] }
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+        },
+        "tool": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        "label": {
+          "$ref": "#/$defs/localizedText"
+        },
+        "icon": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,63}$"
+        },
+        "place": {
+          "type": "string",
+          "enum": [
+            "command_palette",
+            "file_context",
+            "chat_action"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "cliStandardBrokerSpec": {
+      "type": "object",
+      "required": [
+        "upstream_base_url",
+        "token_env"
+      ],
+      "properties": {
+        "upstream_base_url": {
+          "$ref": "#/$defs/httpsStandardUrl"
+        },
+        "base_url_env": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+        },
+        "base_url_flag": {
+          "type": "string",
+          "description": "Flag CLI que recibe la URL base del broker HTTP local (p. ej. `--api-base`), alternativa mutuamente excluyente a `base_url_env` y `git_https`.",
+          "pattern": "^--[a-z][a-z0-9_-]{0,61}$"
+        },
+        "token_env": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+        },
+        "auth_header": {
+          "type": "string",
+          "description": "Cabecera HTTP de autenticación hacia el upstream (predeterminado: Authorization).",
+          "pattern": "^[A-Za-z][A-Za-z0-9-]{0,63}$"
+        },
+        "auth_prefix": {
+          "type": "string",
+          "description": "Prefijo del valor de autenticación (predeterminado: 'Bearer '; solo ASCII imprimible sin controles ni CRLF). Mutuamente excluyente con `auth_basic_username`.",
+          "maxLength": 32,
+          "pattern": "^[\\x20-\\x7E]{0,32}$"
+        },
+        "auth_basic_username": {
+          "type": "string",
+          "description": "Usuario literal para autenticación HTTP Basic (`Basic base64('<usuario>:<token>')`) hacia el upstream. Mutuamente excluyente con `auth_prefix`.",
+          "pattern": "^[A-Za-z0-9._-]{1,64}$"
+        },
+        "strip_env": {
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+          }
+        },
+        "isolated_config_env": {
+          "type": "array",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+          }
+        },
+        "blocked_subcommands": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"
+          }
+        },
+        "denied_path_prefixes": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^/[A-Za-z0-9._/-]{1,128}$"
+          }
+        },
+        "allowed_path_patterns": {
+          "type": "array",
+          "description": "Si se declara, el broker solo reenvía rutas canónicas que coincidan completas con alguno; cada patrón debe estar anclado con `^` al inicio y `$` sin escapar al final. Obligatorio en una cara sin binarios.",
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 256,
+            "pattern": "^\\^(?:[^\\x00-\\x1f\\x7f]*[^\\x00-\\x1f\\x7f\\\\])?(?:\\\\\\\\)*\\$$"
+          }
+        },
+        "denied_path_patterns": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "account_discovery": {
+          "type": "object",
+          "required": [
+            "path",
+            "env",
+            "result_path"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "pattern": "^/[A-Za-z0-9._/-]{1,128}$"
+            },
+            "env": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+            },
+            "result_path": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+            },
+            "pin_scope_prefix": {
+              "type": "string",
+              "pattern": "^/[A-Za-z0-9._/{}-]{1,128}$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "confirm_destructive": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "required": [
+              "method",
+              "path_pattern"
+            ],
+            "properties": {
+              "method": {
+                "type": "string",
+                "enum": [
+                  "POST",
+                  "PUT",
+                  "PATCH",
+                  "DELETE"
+                ]
+              },
+              "path_pattern": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "max_body_bytes": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 104857600
+        }
+      },
+      "not": {
+        "required": [
+          "auth_basic_username",
+          "auth_prefix"
+        ]
+      },
+      "if": {
+        "required": [
+          "base_url_env"
+        ]
+      },
+      "then": {
+        "not": {
+          "required": [
+            "base_url_flag"
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "base_url_flag"
+        ]
+      },
+      "additionalProperties": false
+    },
+    "cliGitHttpsBrokerSpec": {
+      "type": "object",
+      "required": [
+        "upstream_base_url",
+        "git_https"
+      ],
+      "properties": {
+        "upstream_base_url": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2048,
+          "pattern": "^https://[^\\s/@:?#]+(?::443)?/?$"
+        },
+        "git_https": {
+          "type": "boolean",
+          "const": true,
+          "description": "Activa el transporte Git-over-HTTPS vía GIT_CONFIG_COUNT. Restringido normativamente a Git Smart HTTP."
+        },
+        "auth_header": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9-]{0,63}$"
+        },
+        "auth_prefix": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[\\x20-\\x7E]{0,32}$"
+        },
+        "auth_basic_username": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]{1,64}$"
+        },
+        "strip_env": {
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+          }
+        },
+        "denied_path_prefixes": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^/[A-Za-z0-9._/-]{1,128}$"
+          }
+        },
+        "denied_path_patterns": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "confirm_destructive": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "required": [
+              "method",
+              "path_pattern"
+            ],
+            "properties": {
+              "method": {
+                "type": "string",
+                "enum": [
+                  "POST",
+                  "PUT",
+                  "PATCH",
+                  "DELETE"
+                ]
+              },
+              "path_pattern": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "max_body_bytes": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 104857600
+        }
+      },
+      "not": {
+        "required": [
+          "auth_basic_username",
+          "auth_prefix"
+        ]
+      },
+      "additionalProperties": false
+    },
+    "localizedHttpsUrl": {
+      "type": "object",
+      "required": [
+        "es"
+      ],
+      "properties": {
+        "es": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://[^\\s\\u0000-\\u001f]{4,504}$",
+          "maxLength": 512
+        },
+        "en": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://[^\\s\\u0000-\\u001f]{4,504}$",
+          "maxLength": 512
+        }
+      },
+      "additionalProperties": false
+    },
+    "connectionPrerequisite": {
+      "type": "object",
+      "description": "Requisito previo genérico que la organización externa debe configurar una vez antes de pulsar «Conectar» (p. ej. permitir un dominio de callback). Lo dibuja la interfaz del plugin sin lógica específica por proveedor.",
+      "required": [
+        "summary"
+      ],
+      "properties": {
+        "summary": {
+          "$ref": "#/$defs/localizedText"
+        },
+        "copy_value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[\\x21-\\x7E]{1,256}$",
+          "description": "Valor literal opcional que la persona copia con un botón antes de conectar (p. ej. https://edge.danil.ai/**). ASCII imprimible sin espacios ni secretos."
+        },
+        "guide_url": {
+          "$ref": "#/$defs/localizedHttpsUrl",
+          "description": "Enlace HTTPS público opcional a la guía paso a paso."
+        }
+      },
+      "additionalProperties": false
+    },
+    "notificationText": {
+      "type": "object",
+      "description": "Texto plano en español e inglés, sin enlaces. Solo admite variables cerradas: {subject.name}, {workspace.name} y {var.<nombre>} declarada en `variables`.",
+      "required": [
+        "es",
+        "en"
+      ],
+      "properties": {
+        "es": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[^\\r\\n\\u0000-\\u001f\\u007f]+$"
+        },
+        "en": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[^\\r\\n\\u0000-\\u001f\\u007f]+$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "notificationTrigger": {
+      "type": "object",
+      "description": "Un hecho declarado en `events[]`. Con `when`, solo si ese campo de `data` tiene uno de los valores.",
+      "required": [
+        "event"
+      ],
+      "properties": {
+        "event": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "when": {
+          "type": "object",
+          "required": [
+            "field",
+            "in"
+          ],
+          "properties": {
+            "field": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}$"
+            },
+            "in": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 20,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_.:-]{1,64}$"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "notificationVariable": {
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "Código del evento traducido con textos del manifiesto.",
+          "required": [
+            "field",
+            "labels"
+          ],
+          "properties": {
+            "field": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}$"
+            },
+            "labels": {
+              "type": "object",
+              "minProperties": 1,
+              "maxProperties": 20,
+              "propertyNames": {
+                "pattern": "^[A-Za-z0-9_.:-]{1,64}$"
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/notificationLabel"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Número del evento, con el formato del idioma de la persona.",
+          "required": [
+            "field",
+            "format"
+          ],
+          "properties": {
+            "field": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}$"
+            },
+            "format": {
+              "const": "number"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "notificationLabel": {
+      "type": "object",
+      "required": [
+        "es",
+        "en"
+      ],
+      "properties": {
+        "es": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^\\r\\n{}\\u0000-\\u001f\\u007f]+$"
+        },
+        "en": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^\\r\\n{}\\u0000-\\u001f\\u007f]+$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "notificationSubject": {
+      "type": "object",
+      "description": "De qué trata el aviso: el `subject` del evento. El nombre no viaja en el evento: lo consulta la app con la sesión de quien mira. `conversation` lo resuelve Danil (solo first_party); `object` usa una herramienta de lectura del propio plugin.",
+      "required": [
+        "type",
+        "fallback"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "conversation",
+            "object"
+          ]
+        },
+        "fallback": {
+          "$ref": "#/$defs/notificationLabel"
+        },
+        "name_from": {
+          "type": "object",
+          "required": [
+            "tool",
+            "argument",
+            "path"
+          ],
+          "properties": {
+            "tool": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}$"
+            },
+            "argument": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_]{1,64}$"
+            },
+            "path": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_]{1,64}(?:\\.[A-Za-z0-9_]{1,64}){0,3}$"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "notificationSpec": {
+      "type": "object",
+      "required": [
+        "key",
+        "opens_on",
+        "closes_on",
+        "subject",
+        "title",
+        "icon",
+        "screen",
+        "sound",
+        "group"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "description": "Estable: de ella cuelgan las preferencias de cada persona."
+        },
+        "opens_on": {
+          "$ref": "#/$defs/notificationTrigger"
+        },
+        "closes_on": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/$defs/notificationTrigger"
+          },
+          "description": "Un evento que cumple `opens_on` abre; si no, el que cumple alguno de estos cierra."
+        },
+        "subject": {
+          "$ref": "#/$defs/notificationSubject"
+        },
+        "title": {
+          "$ref": "#/$defs/notificationText"
+        },
+        "body": {
+          "$ref": "#/$defs/notificationText"
+        },
+        "variables": {
+          "type": "object",
+          "maxProperties": 8,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/notificationVariable"
+          }
+        },
+        "icon": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,63}$"
+        },
+        "screen": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,63}$",
+          "description": "`ui.screens[].id` del mismo plugin. Se abre con el `subject` del aviso."
+        },
+        "permission": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^[a-z][a-z0-9_.:-]*[.:]read$",
+          "description": "Permiso de lectura para verlo, de `permissions.danil_scopes`. Obligatorio en first_party. Sin él lo ve quien tenga acceso al workspace."
+        },
+        "sound": {
+          "type": "boolean",
+          "description": "Puede sonar. En plugins verified y organization no suena hasta que la persona lo permita."
+        },
+        "group": {
+          "type": "object",
+          "required": [
+            "title"
+          ],
+          "properties": {
+            "title": {
+              "$ref": "#/$defs/notificationText"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Encabezado cuando hay varios del mismo aviso. Solo admite {count} y {workspace.name}."
+        }
       },
       "additionalProperties": false
     }

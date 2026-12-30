@@ -94,6 +94,48 @@
         },
         "additionalProperties": false
       }
+    },
+    {
+      "name": "inventory_delete",
+      "server": "api",
+      "class": "destructive",
+      "idempotent": false,
+      "operation": "DELETE /inventories/{inventory_id}",
+      "approval": {
+        "kind": "delete",
+        "title": {
+          "es": "Borrar el inventario {object.name}",
+          "en": "Delete inventory {object.name}"
+        },
+        "where": {
+          "es": "Inventario de {workspace.name}",
+          "en": "Inventory in {workspace.name}"
+        },
+        "loses": {
+          "es": "Se borra el catálogo completo y todos sus productos",
+          "en": "Deletes the entire catalog and all its items"
+        },
+        "object": {
+          "type": "inventory",
+          "id_from": "arguments.inventory_id"
+        }
+      },
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "destructive",
+        "data": ["org"],
+        "governance": "approval",
+        "purpose": "ai.danil.inventory:delete"
+      },
+      "description": "Elimina un inventario completo y todos sus productos.",
+      "input_schema": {
+        "type": "object",
+        "required": ["inventory_id"],
+        "properties": {
+          "inventory_id": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
     }
   ],
   "agent_connector": {
@@ -186,6 +228,6 @@
     "hosts": ["edge.danil.ai", "messaging.danil.ai"],
     "danil_scopes": ["inventory:read", "inventory:write", "inventory:search"],
     "data": ["org"],
-    "effects": ["read", "write"]
+    "effects": ["read", "write", "destructive"]
   }
 }

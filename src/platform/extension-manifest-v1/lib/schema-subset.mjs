@@ -6,7 +6,7 @@
 // Palabras admitidas: type, properties, required, additionalProperties (bool), enum,
 // const, pattern, minimum, maximum, minLength, maxLength, items, minItems, maxItems,
 // $ref (local y relativo a otro archivo), oneOf y, solo en esta copia, uniqueItems,
-// if/then/else y not, que usa el esquema de gobierno de workspace de danil-harness
+// minProperties, maxProperties, propertyNames, if/then/else y not, que usa el esquema de gobierno de workspace de danil-harness
 // (compat/). `format` es solo anotación: cada
 // formato del contrato lleva su `pattern`. Una palabra fuera de la lista falla, para
 // que nadie escriba un esquema que este validador ignoraría en silencio.
@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 const KNOWN = new Set([
   '$schema', '$id', '$comment', '$defs', 'title', 'description', 'format', 'examples',
   'type', 'properties', 'required', 'additionalProperties', 'enum', 'const', 'pattern',
-  'minimum', 'maximum', 'minLength', 'maxLength', 'items', 'minItems', 'maxItems', '$ref', 'oneOf',
+  'minimum', 'maximum', 'minLength', 'maxLength', 'items', 'minItems', 'maxItems', 'minProperties', 'maxProperties', 'propertyNames', '$ref', 'oneOf',
   'uniqueItems', 'if', 'then', 'else', 'not',
 ]);
 
@@ -93,6 +93,10 @@ export function validate(docUrl, schema, value, { strict = false } = {}, path = 
   }
   if (typeOf(value) === 'object') {
     for (const k of schema.required ?? []) if (!(k in value)) err(`falta ${k}`, `${path}.${k}`);
+    const count = Object.keys(value).length;
+    if (schema.minProperties !== undefined && count < schema.minProperties) err('minProperties');
+    if (schema.maxProperties !== undefined && count > schema.maxProperties) err('maxProperties');
+    if (schema.propertyNames) for (const k of Object.keys(value)) errors.push(...validate(docUrl, schema.propertyNames, k, { strict }, `${path}.${k}`));
     const props = schema.properties ?? {};
     for (const [k, v] of Object.entries(value)) {
       if (props[k]) errors.push(...validate(docUrl, props[k], v, { strict }, `${path}.${k}`));

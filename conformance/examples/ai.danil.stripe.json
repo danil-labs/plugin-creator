@@ -50,6 +50,74 @@
         "transfer_write",
         "webhook_endpoint_read",
         "webhook_endpoint_write"
+      ],
+      "permissions": [
+        {
+          "scopes": [
+            "charge_read",
+            "charge_write",
+            "payment_intent_read",
+            "payment_intent_write",
+            "refund_read",
+            "refund_write",
+            "checkout_session_read",
+            "checkout_session_write"
+          ],
+          "label": {
+            "es": "Ver y crear cobros, páginas de pago y reembolsos",
+            "en": "See and create charges, checkout pages and refunds"
+          }
+        },
+        {
+          "scopes": [
+            "customer_read",
+            "customer_write",
+            "invoice_read",
+            "invoice_write",
+            "subscription_read",
+            "subscription_write"
+          ],
+          "label": {
+            "es": "Ver y cambiar clientes, facturas y suscripciones",
+            "en": "See and change customers, invoices and subscriptions"
+          }
+        },
+        {
+          "scopes": [
+            "product_read",
+            "product_write",
+            "price_read",
+            "price_write"
+          ],
+          "label": {
+            "es": "Ver y cambiar productos y precios",
+            "en": "See and change products and prices"
+          }
+        },
+        {
+          "scopes": [
+            "balance_read",
+            "payout_read",
+            "payout_write",
+            "transfer_read",
+            "transfer_write"
+          ],
+          "label": {
+            "es": "Ver tu saldo y hacer retiros y transferencias",
+            "en": "See your balance and make payouts and transfers"
+          }
+        },
+        {
+          "scopes": [
+            "event_read",
+            "webhook_endpoint_read",
+            "webhook_endpoint_write"
+          ],
+          "label": {
+            "es": "Ver la actividad de tu cuenta y configurar sus avisos",
+            "en": "See your account activity and set up its notifications"
+          }
+        }
       ]
     },
     {
@@ -65,6 +133,26 @@
       "scopes": [
         "account:read",
         "payment_credentials:write"
+      ],
+      "permissions": [
+        {
+          "scopes": [
+            "payment_credentials:write"
+          ],
+          "label": {
+            "es": "Pagar con tu billetera Link",
+            "en": "Pay with your Link wallet"
+          }
+        },
+        {
+          "scopes": [
+            "account:read"
+          ],
+          "label": {
+            "es": "Saber qué cuenta de Link conectaste",
+            "en": "Know which Link account you connected"
+          }
+        }
       ]
     }
   ],
@@ -149,6 +237,21 @@
       "server": "pay",
       "class": "payment",
       "idempotent": false,
+      "approval": {
+        "kind": "money",
+        "title": {
+          "es": "Crear liga de pago por {arguments.amount}",
+          "en": "Create payment link for {arguments.amount}"
+        },
+        "where": {
+          "es": "Stripe de {organization.name}",
+          "en": "Stripe in {organization.name}"
+        },
+        "loses": {
+          "es": "Genera un cobro real en Stripe",
+          "en": "Creates a live Stripe charge link"
+        }
+      },
       "context_bindings": ["contact.id", "conversation.id"],
       "axes": {
         "actor": ["person", "task_agent", "channel_agent"],
@@ -203,6 +306,21 @@
       "server": "stripe_api",
       "class": "payment",
       "idempotent": false,
+      "approval": {
+        "kind": "money",
+        "title": {
+          "es": "Ejecutar {arguments.method} {arguments.path} en Stripe",
+          "en": "Run {arguments.method} {arguments.path} in Stripe"
+        },
+        "where": {
+          "es": "Stripe de {organization.name}",
+          "en": "Stripe in {organization.name}"
+        },
+        "loses": {
+          "es": "Mueve dinero real en modo live",
+          "en": "Moves real money in live mode"
+        }
+      },
       "http_template": {
         "base_url": "https://api.stripe.com",
         "allowed_methods": ["GET", "POST", "DELETE"],

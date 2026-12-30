@@ -1,7 +1,7 @@
 {
   "source_repo": "danil-labs/danil-contracts",
   "source_ref": "dev",
-  "source_commit": "61fdbba4ad2a6708a622148991e1264ecedb7ceb",
+  "source_commit": "b1eb824009168dfbaa8e97708cccdc9c7330c156",
   "files": {
     "schema/base-danil-v1/schemas/base-danil.v1.schema.json": {
       "upstream": "platform/base-danil-v1/schemas/base-danil.v1.schema.json",
@@ -9,7 +9,7 @@
     },
     "schema/extension-manifest-v1/schemas/extension-manifest.v1.schema.json": {
       "upstream": "platform/extension-manifest-v1/schemas/extension-manifest.v1.schema.json",
-      "sha256": "1287bee8a99c21be110ec9aa4565d9f5e3d4d22663ad23eea1689fdf5629d853"
+      "sha256": "21ea0cb9e663d1cd3d4742688c02a7556d441e3616d39a137b7a589ecfec4fe4"
     },
     "src/platform/base-danil-v1/contract.mjs": {
       "upstream": "platform/base-danil-v1/contract.mjs",
@@ -17,11 +17,11 @@
     },
     "src/platform/extension-manifest-v1/contract.mjs": {
       "upstream": "platform/extension-manifest-v1/contract.mjs",
-      "sha256": "a3db6cc8bae0367eded3d5d453990c24cbfdff125f29dfdf5a3004be8e9e08b5"
+      "sha256": "48ef8762e7cf53647dc0339c73f83da5b7653ecb959b3b890d7d1ff74b440d6b"
     },
     "src/platform/extension-manifest-v1/lib/schema-subset.mjs": {
       "upstream": "platform/extension-manifest-v1/lib/schema-subset.mjs",
-      "sha256": "b13eb8a98c9bbc4914f5ceb969acc0d3b56a16a77d2fa2922d7122c4551f3e05"
+      "sha256": "8aa5b30a5ec7005c1d842578a9311a3f6210669decb688ec802a59c9aa6b59a0"
     },
     "src/platform/connectors-v1/registry/context-paths.v1.json": {
       "upstream": "platform/connectors-v1/registry/context-paths.v1.json",
@@ -33,11 +33,15 @@
     },
     "conformance/vectors/manifests-v1.json": {
       "upstream": "platform/extension-manifest-v1/vectors/manifests-v1.json",
-      "sha256": "9d9b456fe47626e0123f129150df1ffcd9353d790f6aad0ecc65e04f8cf39a6c"
+      "sha256": "25f1d905b9e9a7478ee7346c52a6f723d2062e7771dcce226df5a25acbe4214f"
+    },
+    "conformance/examples/ai.danil.atlassian.json": {
+      "upstream": "platform/extension-manifest-v1/examples/ai.danil.atlassian.json",
+      "sha256": "b6830abb2adf7d2d524cf5d39164f1156378e49cdbed182dff77b5d08a5e8491"
     },
     "conformance/examples/ai.danil.cloudflare.json": {
       "upstream": "platform/extension-manifest-v1/examples/ai.danil.cloudflare.json",
-      "sha256": "60bfef160b2a44a1d405b46a0db32a55105a48a8d07911f6f34e824a7c012e82"
+      "sha256": "e20613e0b3ffb000f6fcfdc03d997cb7d24f24077d45bcd2e7e32922d6b5f51a"
     },
     "conformance/examples/ai.danil.github.json": {
       "upstream": "platform/extension-manifest-v1/examples/ai.danil.github.json",
@@ -45,27 +49,31 @@
     },
     "conformance/examples/ai.danil.gmail.json": {
       "upstream": "platform/extension-manifest-v1/examples/ai.danil.gmail.json",
-      "sha256": "c352a608565e454f76c1a44c5b0e7c3f3104555ea7a4e8460ad827e31bcbfcf7"
+      "sha256": "9a604db106ad704725e4c2c5b3b3b48ec99aa26166911d74761d9206697f9b95"
     },
     "conformance/examples/ai.danil.google-calendar.json": {
       "upstream": "platform/extension-manifest-v1/examples/ai.danil.google-calendar.json",
-      "sha256": "ed4a6b9351ba7e0574a4ebd4e41d8d13399a35ff56c56de087a4c4d3393b05e4"
+      "sha256": "225486b85709ab21ca683a16080e9b179d3f31656d6691b7634f5f83f13dd449"
     },
     "conformance/examples/ai.danil.google-drive.json": {
       "upstream": "platform/extension-manifest-v1/examples/ai.danil.google-drive.json",
-      "sha256": "05b8a421d0d435c78b0955fc984739f0f3c3295a41b8d342b42381d7f8905439"
+      "sha256": "92b4ce5e6d2c461b391a91f276c5e23f3b7d71377e001b1b7df5e59a1411566d"
     },
     "conformance/examples/ai.danil.inventory.json": {
       "upstream": "platform/extension-manifest-v1/examples/ai.danil.inventory.json",
-      "sha256": "00758407418725dbd1acb07834ed9f81a0e5ff8ae736d5023a51c1c9579e125b"
+      "sha256": "e3500386dd4128724db63dc79527d41a530975c5ebc15981c1f03be450eafe91"
     },
     "conformance/examples/ai.danil.messaging.json": {
       "upstream": "platform/extension-manifest-v1/examples/ai.danil.messaging.json",
-      "sha256": "a0d7f8a3c03edc6cbe7ffb24b9d49b09e848ddbf326f44c4409122d2707370f0"
+      "sha256": "94685fbfbaf7c1fdb96e63cdd00bb5b9289eec48d0d3d0ad5648a703f5be6179"
+    },
+    "conformance/examples/ai.danil.notion.json": {
+      "upstream": "platform/extension-manifest-v1/examples/ai.danil.notion.json",
+      "sha256": "600c0ca19470377f04e101925bb9a4a715091f1550f86bceb467d16e688f026a"
     },
     "conformance/examples/ai.danil.stripe.json": {
       "upstream": "platform/extension-manifest-v1/examples/ai.danil.stripe.json",
-      "sha256": "007784e873f4a650bdb6f9fe01107787f52756a82301206387d4959a014bcbd2"
+      "sha256": "30c2436e1247d910038a956c03831fc841c10db57c7d32f501ed6f50663345ab"
     },
     "conformance/examples/com.google.calendar.json": {
       "upstream": "platform/extension-manifest-v1/examples/com.google.calendar.json",

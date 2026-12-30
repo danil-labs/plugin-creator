@@ -56,6 +56,10 @@ export const MIRRORED_FILES = [
     upstream: "platform/extension-manifest-v1/vectors/manifests-v1.json",
   },
   {
+    local: "conformance/examples/ai.danil.atlassian.json",
+    upstream: "platform/extension-manifest-v1/examples/ai.danil.atlassian.json",
+  },
+  {
     local: "conformance/examples/ai.danil.cloudflare.json",
     upstream: "platform/extension-manifest-v1/examples/ai.danil.cloudflare.json",
   },
@@ -82,6 +86,10 @@ export const MIRRORED_FILES = [
   {
     local: "conformance/examples/ai.danil.messaging.json",
     upstream: "platform/extension-manifest-v1/examples/ai.danil.messaging.json",
+  },
+  {
+    local: "conformance/examples/ai.danil.notion.json",
+    upstream: "platform/extension-manifest-v1/examples/ai.danil.notion.json",
   },
   {
     local: "conformance/examples/ai.danil.stripe.json",

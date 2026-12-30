@@ -333,6 +333,25 @@
             "server": "calendar_api",
             "class": "destructive",
             "idempotent": false,
+            "approval": {
+              "kind": "delete",
+              "title": {
+                "es": "Borrar recurso {arguments.path} en calendario",
+                "en": "Delete calendar resource {arguments.path}"
+              },
+              "where": {
+                "es": "Calendario de {workspace.name}",
+                "en": "Calendar in {workspace.name}"
+              },
+              "loses": {
+                "es": "El evento eliminado no se puede recuperar",
+                "en": "Deleted event cannot be recovered"
+              },
+              "object": {
+                "type": "calendar_resource",
+                "id_from": "arguments.path"
+              }
+            },
             "http_template": {
               "base_url": "https://calendar.mcp.example.com",
               "allowed_methods": ["DELETE"],
@@ -356,6 +375,283 @@
                 "path": { "type": "string", "minLength": 1 }
               },
               "additionalProperties": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "cli_broker_git_https_with_basic_username",
+      "base_example": "ai.danil.cloudflare.json",
+      "patch": {
+        "permissions": {
+          "hosts": ["api.cloudflare.com", "mcp.cloudflare.com", "git.acme.example"],
+          "danil_scopes": [],
+          "data": ["org"],
+          "effects": ["read", "write", "destructive"]
+        },
+        "cli": [
+          {
+            "id": "acme_git",
+            "auth": "cloudflare_oauth",
+            "binaries": [],
+            "broker": {
+              "upstream_base_url": "https://git.acme.example",
+              "git_https": true,
+              "auth_header": "Authorization",
+              "auth_basic_username": "x-token-auth",
+              "max_body_bytes": 52428800
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "atlassian_mcp_oauth_remote_mcp",
+      "base_example": "ai.danil.atlassian.json",
+      "patch": {}
+    },
+    {
+      "name": "notion_mcp_oauth_remote_mcp_with_scopes",
+      "base_example": "ai.danil.notion.json",
+      "patch": {
+        "auth": [{ "id": "notion_mcp", "kind": "mcp_oauth", "scopes": ["default"] }]
+      }
+    },
+    {
+      "name": "auth_without_permissions_stays_valid",
+      "base_example": "ai.danil.gmail.json",
+      "patch": {
+        "auth": [
+          {
+            "id": "google",
+            "kind": "oauth2",
+            "provider": "google",
+            "scopes": [
+              "openid",
+              "email",
+              "https://www.googleapis.com/auth/gmail.send"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "server_org_rate_limit_pending_value",
+      "base_example": "ai.danil.gmail.json",
+      "patch": {
+        "servers": [
+          {
+            "id": "gmail_api",
+            "runtime": "http_template",
+            "auth": "google",
+            "base_url": "https://gmail.googleapis.com",
+            "org_rate_limit": {
+              "window_seconds": 3600
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "server_org_rate_limit_with_cap",
+      "base_example": "ai.danil.gmail.json",
+      "patch": {
+        "servers": [
+          {
+            "id": "gmail_api",
+            "runtime": "http_template",
+            "auth": "google",
+            "base_url": "https://gmail.googleapis.com",
+            "org_rate_limit": {
+              "window_seconds": 3600,
+              "max_requests": 500
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "cli_without_binaries_with_allowed_paths",
+      "base_example": "ai.danil.cloudflare.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "cloudflare_files",
+            "auth": "cloudflare_oauth",
+            "binaries": [],
+            "broker": {
+              "upstream_base_url": "https://api.cloudflare.com",
+              "base_url_env": "CLOUDFLARE_FILES_URL",
+              "token_env": "CLOUDFLARE_FILES_TOKEN",
+              "allowed_path_patterns": [
+                "^/client/v4/accounts/[^/]+/r2/buckets(?:/[^/]+)?$"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "notifications_first_party_core_event",
+      "base_example": "ai.danil.messaging.json",
+      "patch": {}
+    },
+    {
+      "name": "notifications_organization_plugin_own_events",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "events": [
+          {
+            "type": "ai.danil.extensions.cliente-erp.order.late.v1"
+          },
+          {
+            "type": "ai.danil.extensions.cliente-erp.order.solved.v1"
+          }
+        ],
+        "ui": {
+          "screens": [
+            {
+              "id": "orders",
+              "title": {
+                "es": "Pedidos",
+                "en": "Orders"
+              },
+              "render": "declared",
+              "view": {
+                "component": "list",
+                "tool": "order_status"
+              }
+            }
+          ],
+          "chat": []
+        },
+        "notifications": [
+          {
+            "key": "order_late",
+            "opens_on": {
+              "event": "ai.danil.extensions.cliente-erp.order.late.v1"
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.extensions.cliente-erp.order.solved.v1"
+              }
+            ],
+            "subject": {
+              "type": "object",
+              "fallback": {
+                "es": "Un pedido",
+                "en": "An order"
+              },
+              "name_from": {
+                "tool": "order_status",
+                "argument": "order_id",
+                "path": "number"
+              }
+            },
+            "title": {
+              "es": "{subject.name} está retrasado",
+              "en": "{subject.name} is late"
+            },
+            "body": {
+              "es": "Lleva {var.days} días. Avisa al cliente.",
+              "en": "{var.days} days late. Tell the customer."
+            },
+            "variables": {
+              "days": {
+                "field": "days_late",
+                "format": "number"
+              }
+            },
+            "icon": "truck",
+            "screen": "orders",
+            "sound": false,
+            "group": {
+              "title": {
+                "es": "{count} pedidos retrasados",
+                "en": "{count} late orders"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "manifest_without_notifications_stays_valid",
+      "base_example": "ai.danil.stripe.json",
+      "patch": {}
+    },
+    {
+      "name": "notification_close_partly_overlaps",
+      "base_example": "ai.danil.messaging.json",
+      "patch": {
+        "notifications": [
+          {
+            "key": "needs_human",
+            "opens_on": {
+              "event": "ai.danil.agents.assistance.changed.v1",
+              "when": {
+                "field": "state",
+                "in": [
+                  "needs_human"
+                ]
+              }
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.agents.assistance.changed.v1",
+                "when": {
+                  "field": "state",
+                  "in": [
+                    "needs_human",
+                    "ai_active"
+                  ]
+                }
+              }
+            ],
+            "subject": {
+              "type": "conversation",
+              "fallback": {
+                "es": "Un cliente",
+                "en": "A customer"
+              }
+            },
+            "title": {
+              "es": "{subject.name} necesita una persona",
+              "en": "{subject.name} needs a person"
+            },
+            "body": {
+              "es": "{var.reason}",
+              "en": "{var.reason}"
+            },
+            "variables": {
+              "reason": {
+                "field": "reason_code",
+                "labels": {
+                  "customer_requested": {
+                    "es": "Pidió hablar con una persona",
+                    "en": "Asked to talk to a person"
+                  },
+                  "agent_unsure": {
+                    "es": "La IA no está segura de qué responder",
+                    "en": "The AI is not sure what to answer"
+                  },
+                  "out_of_scope": {
+                    "es": "El tema está fuera de lo que atiende la IA",
+                    "en": "The topic is outside what the AI handles"
+                  }
+                }
+              }
+            },
+            "icon": "user-round",
+            "screen": "inbox",
+            "permission": "messaging:read",
+            "sound": true,
+            "group": {
+              "title": {
+                "es": "Necesitan una persona",
+                "en": "Need a person"
+              }
             }
           }
         ]
@@ -1384,6 +1680,26 @@
               "base_url_env": "GCAL_API_BASE_URL",
               "token_env": "GCAL_API_TOKEN",
               "strip_env": ["NODE_OPTIONS"]
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_forbidden_env_var"
+    },
+    {
+      "name": "cli_forbidden_env_var_strip_git_config_count",
+      "base_example": "com.google.calendar.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "gcal_cli",
+            "auth": "google_oauth",
+            "binaries": [{ "name": "gcal" }],
+            "broker": {
+              "upstream_base_url": "https://calendar.mcp.example.com/v1",
+              "base_url_env": "GCAL_API_BASE_URL",
+              "token_env": "GCAL_API_TOKEN",
+              "strip_env": ["GIT_CONFIG_COUNT"]
             }
           }
         ]
@@ -3043,6 +3359,2386 @@
         ]
       },
       "expected_code": "tool_effect_not_in_permissions"
+    },
+    {
+      "name": "cli_git_https_with_binaries_rejected",
+      "base_example": "ai.danil.cloudflare.json",
+      "patch": {
+        "permissions": {
+          "hosts": ["api.cloudflare.com", "mcp.cloudflare.com", "git.acme.example"],
+          "danil_scopes": [],
+          "data": ["org"],
+          "effects": ["read", "write", "destructive"]
+        },
+        "cli": [
+          {
+            "id": "acme_git",
+            "auth": "cloudflare_oauth",
+            "binaries": [{ "name": "git" }],
+            "broker": {
+              "upstream_base_url": "https://git.acme.example",
+              "git_https": true,
+              "auth_basic_username": "x-token-auth"
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_git_https_conflict"
+    },
+    {
+      "name": "cli_git_https_with_subpath_rejected",
+      "base_example": "ai.danil.cloudflare.json",
+      "patch": {
+        "permissions": {
+          "hosts": ["api.cloudflare.com", "mcp.cloudflare.com", "git.acme.example"],
+          "danil_scopes": [],
+          "data": ["org"],
+          "effects": ["read", "write", "destructive"]
+        },
+        "cli": [
+          {
+            "id": "acme_git",
+            "auth": "cloudflare_oauth",
+            "binaries": [],
+            "broker": {
+              "upstream_base_url": "https://git.acme.example/acme",
+              "git_https": true,
+              "auth_basic_username": "x-token-auth"
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_git_https_url_invalid"
+    },
+    {
+      "name": "cli_git_https_with_token_env_rejected",
+      "base_example": "ai.danil.cloudflare.json",
+      "patch": {
+        "permissions": {
+          "hosts": ["api.cloudflare.com", "mcp.cloudflare.com", "git.acme.example"],
+          "danil_scopes": [],
+          "data": ["org"],
+          "effects": ["read", "write", "destructive"]
+        },
+        "cli": [
+          {
+            "id": "acme_git",
+            "auth": "cloudflare_oauth",
+            "binaries": [],
+            "broker": {
+              "upstream_base_url": "https://git.acme.example",
+              "git_https": true,
+              "token_env": "GIT_EXAMPLE_TOKEN",
+              "auth_basic_username": "x-token-auth"
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_git_https_conflict"
+    },
+    {
+      "name": "cli_auth_basic_username_colon_rejected",
+      "base_example": "ai.danil.cloudflare.json",
+      "patch": {
+        "permissions": {
+          "hosts": ["api.cloudflare.com", "mcp.cloudflare.com", "git.acme.example"],
+          "danil_scopes": [],
+          "data": ["org"],
+          "effects": ["read", "write", "destructive"]
+        },
+        "cli": [
+          {
+            "id": "acme_git",
+            "auth": "cloudflare_oauth",
+            "binaries": [],
+            "broker": {
+              "upstream_base_url": "https://git.acme.example",
+              "git_https": true,
+              "auth_basic_username": "user:injected"
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_auth_basic_username_invalid"
+    },
+    {
+      "name": "cli_auth_basic_username_with_prefix_rejected",
+      "base_example": "ai.danil.cloudflare.json",
+      "patch": {
+        "permissions": {
+          "hosts": ["api.cloudflare.com", "mcp.cloudflare.com", "git.acme.example"],
+          "danil_scopes": [],
+          "data": ["org"],
+          "effects": ["read", "write", "destructive"]
+        },
+        "cli": [
+          {
+            "id": "acme_git",
+            "auth": "cloudflare_oauth",
+            "binaries": [],
+            "broker": {
+              "upstream_base_url": "https://git.acme.example",
+              "git_https": true,
+              "auth_basic_username": "x-token-auth",
+              "auth_prefix": "Bearer "
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_auth_scheme_conflict"
+    },
+    {
+      "name": "mcp_oauth_with_provider_rejected",
+      "base_example": "ai.danil.atlassian.json",
+      "patch": {
+        "auth": [{ "id": "atlassian_mcp", "kind": "mcp_oauth", "provider": "atlassian" }]
+      },
+      "expected_code": "mcp_oauth_provider_forbidden"
+    },
+    {
+      "name": "mcp_oauth_with_slots_rejected",
+      "base_example": "ai.danil.atlassian.json",
+      "patch": {
+        "auth": [
+          {
+            "id": "atlassian_mcp",
+            "kind": "mcp_oauth",
+            "slots": [{ "name": "tok", "inject": { "as": "bearer", "name": "Authorization" } }]
+          }
+        ]
+      },
+      "expected_code": "mcp_oauth_slots_forbidden"
+    },
+    {
+      "name": "mcp_oauth_with_audience_rejected",
+      "base_example": "ai.danil.atlassian.json",
+      "patch": {
+        "auth": [{ "id": "atlassian_mcp", "kind": "mcp_oauth", "audience": "ext:ai.danil.atlassian" }]
+      },
+      "expected_code": "mcp_oauth_audience_forbidden"
+    },
+    {
+      "name": "mcp_oauth_organization_tier_rejected",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "auth": [{ "id": "erp_mcp", "kind": "mcp_oauth" }],
+        "servers": [
+          {
+            "id": "erp",
+            "runtime": "remote_mcp",
+            "auth": "erp_mcp",
+            "remote_url": "https://erp.cliente.example/mcp"
+          }
+        ],
+        "tools": []
+      },
+      "expected_code": "organization_mcp_oauth_forbidden"
+    },
+    {
+      "name": "mcp_oauth_without_remote_mcp_server_rejected",
+      "base_example": "ai.danil.notion.json",
+      "patch": {
+        "servers": []
+      },
+      "expected_code": "mcp_oauth_remote_mcp_server_required"
+    },
+    {
+      "name": "mcp_oauth_on_http_template_server_rejected",
+      "base_example": "ai.danil.notion.json",
+      "patch": {
+        "servers": [
+          {
+            "id": "notion_http",
+            "runtime": "http_template",
+            "auth": "notion_mcp",
+            "base_url": "https://mcp.notion.com"
+          }
+        ]
+      },
+      "expected_code": "mcp_oauth_only_remote_mcp"
+    },
+    {
+      "name": "mcp_oauth_with_query_in_remote_url_rejected",
+      "base_example": "ai.danil.notion.json",
+      "patch": {
+        "servers": [
+          {
+            "id": "notion_mcp_server",
+            "runtime": "remote_mcp",
+            "auth": "notion_mcp",
+            "remote_url": "https://mcp.notion.com/mcp?foo=bar"
+          }
+        ]
+      },
+      "expected_code": "mcp_oauth_remote_url_invalid"
+    },
+    {
+      "name": "mcp_oauth_with_danil_host_rejected",
+      "base_example": "ai.danil.notion.json",
+      "patch": {
+        "permissions": {
+          "hosts": ["edge.danil.ai"],
+          "danil_scopes": [],
+          "data": [],
+          "effects": ["read", "write"]
+        },
+        "servers": [
+          {
+            "id": "notion_mcp_server",
+            "runtime": "remote_mcp",
+            "auth": "notion_mcp",
+            "remote_url": "https://edge.danil.ai/mcp"
+          }
+        ]
+      },
+      "expected_code": "mcp_oauth_danil_host_forbidden"
+    },
+    {
+      "name": "mcp_oauth_ambiguous_remote_urls_rejected",
+      "base_example": "ai.danil.atlassian.json",
+      "patch": {
+        "servers": [
+          {
+            "id": "atlassian_mcp_1",
+            "runtime": "remote_mcp",
+            "auth": "atlassian_mcp",
+            "remote_url": "https://mcp.atlassian.com/v2/mcp"
+          },
+          {
+            "id": "atlassian_mcp_2",
+            "runtime": "remote_mcp",
+            "auth": "atlassian_mcp",
+            "remote_url": "https://mcp.atlassian.com/v1/mcp"
+          }
+        ]
+      },
+      "expected_code": "mcp_oauth_remote_url_ambiguous"
+    },
+    {
+      "name": "auth_permission_scope_missing",
+      "base_example": "ai.danil.gmail.json",
+      "patch": {
+        "auth": [
+          {
+            "id": "google",
+            "kind": "oauth2",
+            "provider": "google",
+            "scopes": [
+              "openid",
+              "email",
+              "https://www.googleapis.com/auth/gmail.send"
+            ],
+            "permissions": [
+              {
+                "scopes": [
+                  "https://www.googleapis.com/auth/gmail.send"
+                ],
+                "label": {
+                  "es": "Enviar correos",
+                  "en": "Send email"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected_code": "auth_permission_scope_missing"
+    },
+    {
+      "name": "auth_permission_scope_duplicate",
+      "base_example": "ai.danil.gmail.json",
+      "patch": {
+        "auth": [
+          {
+            "id": "google",
+            "kind": "oauth2",
+            "provider": "google",
+            "scopes": [
+              "openid",
+              "email",
+              "https://www.googleapis.com/auth/gmail.send"
+            ],
+            "permissions": [
+              {
+                "scopes": [
+                  "https://www.googleapis.com/auth/gmail.send"
+                ],
+                "label": {
+                  "es": "Enviar correos",
+                  "en": "Send email"
+                }
+              },
+              {
+                "scopes": [
+                  "openid",
+                  "email"
+                ],
+                "label": {
+                  "es": "Saber qué cuenta conectaste",
+                  "en": "Know which account you connected"
+                }
+              },
+              {
+                "scopes": [
+                  "https://www.googleapis.com/auth/gmail.send"
+                ],
+                "label": {
+                  "es": "Enviar correos",
+                  "en": "Send email"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected_code": "auth_permission_scope_duplicate"
+    },
+    {
+      "name": "auth_permission_scope_unknown",
+      "base_example": "ai.danil.gmail.json",
+      "patch": {
+        "auth": [
+          {
+            "id": "google",
+            "kind": "oauth2",
+            "provider": "google",
+            "scopes": [
+              "openid",
+              "email",
+              "https://www.googleapis.com/auth/gmail.send"
+            ],
+            "permissions": [
+              {
+                "scopes": [
+                  "https://www.googleapis.com/auth/gmail.send"
+                ],
+                "label": {
+                  "es": "Enviar correos",
+                  "en": "Send email"
+                }
+              },
+              {
+                "scopes": [
+                  "openid",
+                  "email"
+                ],
+                "label": {
+                  "es": "Saber qué cuenta conectaste",
+                  "en": "Know which account you connected"
+                }
+              },
+              {
+                "scopes": [
+                  "https://www.googleapis.com/auth/drive.file"
+                ],
+                "label": {
+                  "es": "Otro",
+                  "en": "Other"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected_code": "auth_permission_scope_unknown"
+    },
+    {
+      "name": "auth_permission_label_without_en",
+      "base_example": "ai.danil.gmail.json",
+      "patch": {
+        "auth": [
+          {
+            "id": "google",
+            "kind": "oauth2",
+            "provider": "google",
+            "scopes": [
+              "openid",
+              "email",
+              "https://www.googleapis.com/auth/gmail.send"
+            ],
+            "permissions": [
+              {
+                "scopes": [
+                  "https://www.googleapis.com/auth/gmail.send"
+                ],
+                "label": {
+                  "es": "Enviar correos",
+                  "en": "Send email"
+                }
+              },
+              {
+                "scopes": [
+                  "openid",
+                  "email"
+                ],
+                "label": {
+                  "es": "Saber qué cuenta conectaste"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected_code": "auth_permission_label_required"
+    },
+    {
+      "name": "auth_permissions_on_secret",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "auth": [
+          {
+            "id": "erp_key",
+            "kind": "secret",
+            "slots": [
+              {
+                "name": "api_key",
+                "inject": {
+                  "as": "header",
+                  "name": "X-Api-Key"
+                }
+              }
+            ],
+            "permissions": [
+              {
+                "scopes": [
+                  "read"
+                ],
+                "label": {
+                  "es": "Leer",
+                  "en": "Read"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected_code": "auth_permissions_kind_forbidden"
+    },
+    {
+      "name": "server_org_rate_limit_on_remote_mcp",
+      "base_example": "ai.danil.cloudflare.json",
+      "patch": {
+        "servers": [
+          {
+            "id": "cf_mcp",
+            "runtime": "remote_mcp",
+            "auth": "cloudflare_oauth",
+            "remote_url": "https://mcp.cloudflare.com/mcp",
+            "org_rate_limit": {
+              "window_seconds": 3600
+            }
+          },
+          {
+            "id": "cf_api",
+            "runtime": "http_template",
+            "auth": "cloudflare_oauth",
+            "base_url": "https://api.cloudflare.com"
+          }
+        ]
+      },
+      "expected_code": "org_rate_limit_runtime_forbidden"
+    },
+    {
+      "name": "cli_without_binaries_without_allowed_paths",
+      "base_example": "ai.danil.cloudflare.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "cloudflare_files",
+            "auth": "cloudflare_oauth",
+            "binaries": [],
+            "broker": {
+              "upstream_base_url": "https://api.cloudflare.com",
+              "base_url_env": "CLOUDFLARE_FILES_URL",
+              "token_env": "CLOUDFLARE_FILES_TOKEN"
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_binaries_required"
+    },
+    {
+      "name": "cli_git_https_with_allowed_paths",
+      "base_example": "ai.danil.cloudflare.json",
+      "patch": {
+        "cli": [
+          {
+            "id": "cloudflare_files",
+            "auth": "cloudflare_oauth",
+            "binaries": [],
+            "broker": {
+              "upstream_base_url": "https://api.cloudflare.com",
+              "git_https": true,
+              "allowed_path_patterns": [
+                "^/client/v4/accounts/[^/]+/r2/buckets(?:/[^/]+)?$"
+              ]
+            }
+          }
+        ]
+      },
+      "expected_code": "cli_git_https_conflict"
+    },
+    {
+      "name": "notification_without_close",
+      "base_example": "ai.danil.messaging.json",
+      "patch": {
+        "notifications": [
+          {
+            "key": "needs_human",
+            "opens_on": {
+              "event": "ai.danil.agents.assistance.changed.v1",
+              "when": {
+                "field": "state",
+                "in": [
+                  "needs_human"
+                ]
+              }
+            },
+            "closes_on": [],
+            "subject": {
+              "type": "conversation",
+              "fallback": {
+                "es": "Un cliente",
+                "en": "A customer"
+              }
+            },
+            "title": {
+              "es": "{subject.name} necesita una persona",
+              "en": "{subject.name} needs a person"
+            },
+            "body": {
+              "es": "{var.reason}",
+              "en": "{var.reason}"
+            },
+            "variables": {
+              "reason": {
+                "field": "reason_code",
+                "labels": {
+                  "customer_requested": {
+                    "es": "Pidió hablar con una persona",
+                    "en": "Asked to talk to a person"
+                  },
+                  "agent_unsure": {
+                    "es": "La IA no está segura de qué responder",
+                    "en": "The AI is not sure what to answer"
+                  },
+                  "out_of_scope": {
+                    "es": "El tema está fuera de lo que atiende la IA",
+                    "en": "The topic is outside what the AI handles"
+                  }
+                }
+              }
+            },
+            "icon": "user-round",
+            "screen": "inbox",
+            "permission": "messaging:read",
+            "sound": true,
+            "group": {
+              "title": {
+                "es": "Necesitan una persona",
+                "en": "Need a person"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "notification_without_close"
+    },
+    {
+      "name": "notification_same_event_without_condition",
+      "base_example": "ai.danil.messaging.json",
+      "patch": {
+        "notifications": [
+          {
+            "key": "needs_human",
+            "opens_on": {
+              "event": "ai.danil.agents.assistance.changed.v1"
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.agents.assistance.changed.v1"
+              }
+            ],
+            "subject": {
+              "type": "conversation",
+              "fallback": {
+                "es": "Un cliente",
+                "en": "A customer"
+              }
+            },
+            "title": {
+              "es": "{subject.name} necesita una persona",
+              "en": "{subject.name} needs a person"
+            },
+            "body": {
+              "es": "{var.reason}",
+              "en": "{var.reason}"
+            },
+            "variables": {
+              "reason": {
+                "field": "reason_code",
+                "labels": {
+                  "customer_requested": {
+                    "es": "Pidió hablar con una persona",
+                    "en": "Asked to talk to a person"
+                  },
+                  "agent_unsure": {
+                    "es": "La IA no está segura de qué responder",
+                    "en": "The AI is not sure what to answer"
+                  },
+                  "out_of_scope": {
+                    "es": "El tema está fuera de lo que atiende la IA",
+                    "en": "The topic is outside what the AI handles"
+                  }
+                }
+              }
+            },
+            "icon": "user-round",
+            "screen": "inbox",
+            "permission": "messaging:read",
+            "sound": true,
+            "group": {
+              "title": {
+                "es": "Necesitan una persona",
+                "en": "Need a person"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "notification_never_closes"
+    },
+    {
+      "name": "notification_event_not_declared",
+      "base_example": "ai.danil.messaging.json",
+      "patch": {
+        "notifications": [
+          {
+            "key": "needs_human",
+            "opens_on": {
+              "event": "ai.danil.agents.other.v1",
+              "when": {
+                "field": "state",
+                "in": [
+                  "needs_human"
+                ]
+              }
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.agents.assistance.changed.v1"
+              }
+            ],
+            "subject": {
+              "type": "conversation",
+              "fallback": {
+                "es": "Un cliente",
+                "en": "A customer"
+              }
+            },
+            "title": {
+              "es": "{subject.name} necesita una persona",
+              "en": "{subject.name} needs a person"
+            },
+            "body": {
+              "es": "{var.reason}",
+              "en": "{var.reason}"
+            },
+            "variables": {
+              "reason": {
+                "field": "reason_code",
+                "labels": {
+                  "customer_requested": {
+                    "es": "Pidió hablar con una persona",
+                    "en": "Asked to talk to a person"
+                  },
+                  "agent_unsure": {
+                    "es": "La IA no está segura de qué responder",
+                    "en": "The AI is not sure what to answer"
+                  },
+                  "out_of_scope": {
+                    "es": "El tema está fuera de lo que atiende la IA",
+                    "en": "The topic is outside what the AI handles"
+                  }
+                }
+              }
+            },
+            "icon": "user-round",
+            "screen": "inbox",
+            "permission": "messaging:read",
+            "sound": true,
+            "group": {
+              "title": {
+                "es": "Necesitan una persona",
+                "en": "Need a person"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "notification_event_undeclared"
+    },
+    {
+      "name": "notification_unknown_screen",
+      "base_example": "ai.danil.messaging.json",
+      "patch": {
+        "notifications": [
+          {
+            "key": "needs_human",
+            "opens_on": {
+              "event": "ai.danil.agents.assistance.changed.v1",
+              "when": {
+                "field": "state",
+                "in": [
+                  "needs_human"
+                ]
+              }
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.agents.assistance.changed.v1"
+              }
+            ],
+            "subject": {
+              "type": "conversation",
+              "fallback": {
+                "es": "Un cliente",
+                "en": "A customer"
+              }
+            },
+            "title": {
+              "es": "{subject.name} necesita una persona",
+              "en": "{subject.name} needs a person"
+            },
+            "body": {
+              "es": "{var.reason}",
+              "en": "{var.reason}"
+            },
+            "variables": {
+              "reason": {
+                "field": "reason_code",
+                "labels": {
+                  "customer_requested": {
+                    "es": "Pidió hablar con una persona",
+                    "en": "Asked to talk to a person"
+                  },
+                  "agent_unsure": {
+                    "es": "La IA no está segura de qué responder",
+                    "en": "The AI is not sure what to answer"
+                  },
+                  "out_of_scope": {
+                    "es": "El tema está fuera de lo que atiende la IA",
+                    "en": "The topic is outside what the AI handles"
+                  }
+                }
+              }
+            },
+            "icon": "user-round",
+            "screen": "nope",
+            "permission": "messaging:read",
+            "sound": true,
+            "group": {
+              "title": {
+                "es": "Necesitan una persona",
+                "en": "Need a person"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "notification_unknown_screen"
+    },
+    {
+      "name": "notification_first_party_without_permission",
+      "base_example": "ai.danil.messaging.json",
+      "patch": {
+        "notifications": [
+          {
+            "key": "needs_human",
+            "opens_on": {
+              "event": "ai.danil.agents.assistance.changed.v1",
+              "when": {
+                "field": "state",
+                "in": [
+                  "needs_human"
+                ]
+              }
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.agents.assistance.changed.v1"
+              }
+            ],
+            "subject": {
+              "type": "conversation",
+              "fallback": {
+                "es": "Un cliente",
+                "en": "A customer"
+              }
+            },
+            "title": {
+              "es": "{subject.name} necesita una persona",
+              "en": "{subject.name} needs a person"
+            },
+            "body": {
+              "es": "{var.reason}",
+              "en": "{var.reason}"
+            },
+            "variables": {
+              "reason": {
+                "field": "reason_code",
+                "labels": {
+                  "customer_requested": {
+                    "es": "Pidió hablar con una persona",
+                    "en": "Asked to talk to a person"
+                  },
+                  "agent_unsure": {
+                    "es": "La IA no está segura de qué responder",
+                    "en": "The AI is not sure what to answer"
+                  },
+                  "out_of_scope": {
+                    "es": "El tema está fuera de lo que atiende la IA",
+                    "en": "The topic is outside what the AI handles"
+                  }
+                }
+              }
+            },
+            "icon": "user-round",
+            "screen": "inbox",
+            "sound": true,
+            "group": {
+              "title": {
+                "es": "Necesitan una persona",
+                "en": "Need a person"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "notification_permission_required"
+    },
+    {
+      "name": "notification_permission_not_in_scopes",
+      "base_example": "ai.danil.messaging.json",
+      "patch": {
+        "notifications": [
+          {
+            "key": "needs_human",
+            "opens_on": {
+              "event": "ai.danil.agents.assistance.changed.v1",
+              "when": {
+                "field": "state",
+                "in": [
+                  "needs_human"
+                ]
+              }
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.agents.assistance.changed.v1"
+              }
+            ],
+            "subject": {
+              "type": "conversation",
+              "fallback": {
+                "es": "Un cliente",
+                "en": "A customer"
+              }
+            },
+            "title": {
+              "es": "{subject.name} necesita una persona",
+              "en": "{subject.name} needs a person"
+            },
+            "body": {
+              "es": "{var.reason}",
+              "en": "{var.reason}"
+            },
+            "variables": {
+              "reason": {
+                "field": "reason_code",
+                "labels": {
+                  "customer_requested": {
+                    "es": "Pidió hablar con una persona",
+                    "en": "Asked to talk to a person"
+                  },
+                  "agent_unsure": {
+                    "es": "La IA no está segura de qué responder",
+                    "en": "The AI is not sure what to answer"
+                  },
+                  "out_of_scope": {
+                    "es": "El tema está fuera de lo que atiende la IA",
+                    "en": "The topic is outside what the AI handles"
+                  }
+                }
+              }
+            },
+            "icon": "user-round",
+            "screen": "inbox",
+            "permission": "billing.read",
+            "sound": true,
+            "group": {
+              "title": {
+                "es": "Necesitan una persona",
+                "en": "Need a person"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "notification_permission_undeclared"
+    },
+    {
+      "name": "notification_external_link",
+      "base_example": "ai.danil.messaging.json",
+      "patch": {
+        "notifications": [
+          {
+            "key": "needs_human",
+            "opens_on": {
+              "event": "ai.danil.agents.assistance.changed.v1",
+              "when": {
+                "field": "state",
+                "in": [
+                  "needs_human"
+                ]
+              }
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.agents.assistance.changed.v1"
+              }
+            ],
+            "subject": {
+              "type": "conversation",
+              "fallback": {
+                "es": "Un cliente",
+                "en": "A customer"
+              }
+            },
+            "title": {
+              "es": "Entra a https://ejemplo.com",
+              "en": "{subject.name} needs a person"
+            },
+            "body": {
+              "es": "{var.reason}",
+              "en": "{var.reason}"
+            },
+            "variables": {
+              "reason": {
+                "field": "reason_code",
+                "labels": {
+                  "customer_requested": {
+                    "es": "Pidió hablar con una persona",
+                    "en": "Asked to talk to a person"
+                  },
+                  "agent_unsure": {
+                    "es": "La IA no está segura de qué responder",
+                    "en": "The AI is not sure what to answer"
+                  },
+                  "out_of_scope": {
+                    "es": "El tema está fuera de lo que atiende la IA",
+                    "en": "The topic is outside what the AI handles"
+                  }
+                }
+              }
+            },
+            "icon": "user-round",
+            "screen": "inbox",
+            "permission": "messaging:read",
+            "sound": true,
+            "group": {
+              "title": {
+                "es": "Necesitan una persona",
+                "en": "Need a person"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "notification_link_forbidden"
+    },
+    {
+      "name": "notification_bare_domain",
+      "base_example": "ai.danil.messaging.json",
+      "patch": {
+        "notifications": [
+          {
+            "key": "needs_human",
+            "opens_on": {
+              "event": "ai.danil.agents.assistance.changed.v1",
+              "when": {
+                "field": "state",
+                "in": [
+                  "needs_human"
+                ]
+              }
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.agents.assistance.changed.v1"
+              }
+            ],
+            "subject": {
+              "type": "conversation",
+              "fallback": {
+                "es": "Un cliente",
+                "en": "A customer"
+              }
+            },
+            "title": {
+              "es": "{subject.name} necesita una persona",
+              "en": "Visit promo.example.com"
+            },
+            "body": {
+              "es": "{var.reason}",
+              "en": "{var.reason}"
+            },
+            "variables": {
+              "reason": {
+                "field": "reason_code",
+                "labels": {
+                  "customer_requested": {
+                    "es": "Pidió hablar con una persona",
+                    "en": "Asked to talk to a person"
+                  },
+                  "agent_unsure": {
+                    "es": "La IA no está segura de qué responder",
+                    "en": "The AI is not sure what to answer"
+                  },
+                  "out_of_scope": {
+                    "es": "El tema está fuera de lo que atiende la IA",
+                    "en": "The topic is outside what the AI handles"
+                  }
+                }
+              }
+            },
+            "icon": "user-round",
+            "screen": "inbox",
+            "permission": "messaging:read",
+            "sound": true,
+            "group": {
+              "title": {
+                "es": "Necesitan una persona",
+                "en": "Need a person"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "notification_link_forbidden"
+    },
+    {
+      "name": "notification_free_event_text",
+      "base_example": "ai.danil.messaging.json",
+      "patch": {
+        "notifications": [
+          {
+            "key": "needs_human",
+            "opens_on": {
+              "event": "ai.danil.agents.assistance.changed.v1",
+              "when": {
+                "field": "state",
+                "in": [
+                  "needs_human"
+                ]
+              }
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.agents.assistance.changed.v1"
+              }
+            ],
+            "subject": {
+              "type": "conversation",
+              "fallback": {
+                "es": "Un cliente",
+                "en": "A customer"
+              }
+            },
+            "title": {
+              "es": "{data.message}",
+              "en": "{subject.name} needs a person"
+            },
+            "body": {
+              "es": "{var.reason}",
+              "en": "{var.reason}"
+            },
+            "variables": {
+              "reason": {
+                "field": "reason_code",
+                "labels": {
+                  "customer_requested": {
+                    "es": "Pidió hablar con una persona",
+                    "en": "Asked to talk to a person"
+                  },
+                  "agent_unsure": {
+                    "es": "La IA no está segura de qué responder",
+                    "en": "The AI is not sure what to answer"
+                  },
+                  "out_of_scope": {
+                    "es": "El tema está fuera de lo que atiende la IA",
+                    "en": "The topic is outside what the AI handles"
+                  }
+                }
+              }
+            },
+            "icon": "user-round",
+            "screen": "inbox",
+            "permission": "messaging:read",
+            "sound": true,
+            "group": {
+              "title": {
+                "es": "Necesitan una persona",
+                "en": "Need a person"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "notification_variable_forbidden"
+    },
+    {
+      "name": "notification_undeclared_variable",
+      "base_example": "ai.danil.messaging.json",
+      "patch": {
+        "notifications": [
+          {
+            "key": "needs_human",
+            "opens_on": {
+              "event": "ai.danil.agents.assistance.changed.v1",
+              "when": {
+                "field": "state",
+                "in": [
+                  "needs_human"
+                ]
+              }
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.agents.assistance.changed.v1"
+              }
+            ],
+            "subject": {
+              "type": "conversation",
+              "fallback": {
+                "es": "Un cliente",
+                "en": "A customer"
+              }
+            },
+            "title": {
+              "es": "{var.other}",
+              "en": "{subject.name} needs a person"
+            },
+            "body": {
+              "es": "{var.reason}",
+              "en": "{var.reason}"
+            },
+            "variables": {
+              "reason": {
+                "field": "reason_code",
+                "labels": {
+                  "customer_requested": {
+                    "es": "Pidió hablar con una persona",
+                    "en": "Asked to talk to a person"
+                  },
+                  "agent_unsure": {
+                    "es": "La IA no está segura de qué responder",
+                    "en": "The AI is not sure what to answer"
+                  },
+                  "out_of_scope": {
+                    "es": "El tema está fuera de lo que atiende la IA",
+                    "en": "The topic is outside what the AI handles"
+                  }
+                }
+              }
+            },
+            "icon": "user-round",
+            "screen": "inbox",
+            "permission": "messaging:read",
+            "sound": true,
+            "group": {
+              "title": {
+                "es": "Necesitan una persona",
+                "en": "Need a person"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "notification_variable_forbidden"
+    },
+    {
+      "name": "notification_unbalanced_braces",
+      "base_example": "ai.danil.messaging.json",
+      "patch": {
+        "notifications": [
+          {
+            "key": "needs_human",
+            "opens_on": {
+              "event": "ai.danil.agents.assistance.changed.v1",
+              "when": {
+                "field": "state",
+                "in": [
+                  "needs_human"
+                ]
+              }
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.agents.assistance.changed.v1"
+              }
+            ],
+            "subject": {
+              "type": "conversation",
+              "fallback": {
+                "es": "Un cliente",
+                "en": "A customer"
+              }
+            },
+            "title": {
+              "es": "{subject.name necesita ayuda",
+              "en": "{subject.name} needs a person"
+            },
+            "body": {
+              "es": "{var.reason}",
+              "en": "{var.reason}"
+            },
+            "variables": {
+              "reason": {
+                "field": "reason_code",
+                "labels": {
+                  "customer_requested": {
+                    "es": "Pidió hablar con una persona",
+                    "en": "Asked to talk to a person"
+                  },
+                  "agent_unsure": {
+                    "es": "La IA no está segura de qué responder",
+                    "en": "The AI is not sure what to answer"
+                  },
+                  "out_of_scope": {
+                    "es": "El tema está fuera de lo que atiende la IA",
+                    "en": "The topic is outside what the AI handles"
+                  }
+                }
+              }
+            },
+            "icon": "user-round",
+            "screen": "inbox",
+            "permission": "messaging:read",
+            "sound": true,
+            "group": {
+              "title": {
+                "es": "Necesitan una persona",
+                "en": "Need a person"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "notification_variable_forbidden"
+    },
+    {
+      "name": "notification_missing_english",
+      "base_example": "ai.danil.messaging.json",
+      "patch": {
+        "notifications": [
+          {
+            "key": "needs_human",
+            "opens_on": {
+              "event": "ai.danil.agents.assistance.changed.v1",
+              "when": {
+                "field": "state",
+                "in": [
+                  "needs_human"
+                ]
+              }
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.agents.assistance.changed.v1"
+              }
+            ],
+            "subject": {
+              "type": "conversation",
+              "fallback": {
+                "es": "Un cliente",
+                "en": "A customer"
+              }
+            },
+            "title": {
+              "es": "{subject.name} necesita una persona"
+            },
+            "body": {
+              "es": "{var.reason}",
+              "en": "{var.reason}"
+            },
+            "variables": {
+              "reason": {
+                "field": "reason_code",
+                "labels": {
+                  "customer_requested": {
+                    "es": "Pidió hablar con una persona",
+                    "en": "Asked to talk to a person"
+                  },
+                  "agent_unsure": {
+                    "es": "La IA no está segura de qué responder",
+                    "en": "The AI is not sure what to answer"
+                  },
+                  "out_of_scope": {
+                    "es": "El tema está fuera de lo que atiende la IA",
+                    "en": "The topic is outside what the AI handles"
+                  }
+                }
+              }
+            },
+            "icon": "user-round",
+            "screen": "inbox",
+            "permission": "messaging:read",
+            "sound": true,
+            "group": {
+              "title": {
+                "es": "Necesitan una persona",
+                "en": "Need a person"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "notification_text_invalid"
+    },
+    {
+      "name": "notification_group_with_customer_name",
+      "base_example": "ai.danil.messaging.json",
+      "patch": {
+        "notifications": [
+          {
+            "key": "needs_human",
+            "opens_on": {
+              "event": "ai.danil.agents.assistance.changed.v1",
+              "when": {
+                "field": "state",
+                "in": [
+                  "needs_human"
+                ]
+              }
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.agents.assistance.changed.v1"
+              }
+            ],
+            "subject": {
+              "type": "conversation",
+              "fallback": {
+                "es": "Un cliente",
+                "en": "A customer"
+              }
+            },
+            "title": {
+              "es": "{subject.name} necesita una persona",
+              "en": "{subject.name} needs a person"
+            },
+            "body": {
+              "es": "{var.reason}",
+              "en": "{var.reason}"
+            },
+            "variables": {
+              "reason": {
+                "field": "reason_code",
+                "labels": {
+                  "customer_requested": {
+                    "es": "Pidió hablar con una persona",
+                    "en": "Asked to talk to a person"
+                  },
+                  "agent_unsure": {
+                    "es": "La IA no está segura de qué responder",
+                    "en": "The AI is not sure what to answer"
+                  },
+                  "out_of_scope": {
+                    "es": "El tema está fuera de lo que atiende la IA",
+                    "en": "The topic is outside what the AI handles"
+                  }
+                }
+              }
+            },
+            "icon": "user-round",
+            "screen": "inbox",
+            "permission": "messaging:read",
+            "sound": true,
+            "group": {
+              "title": {
+                "es": "{subject.name}",
+                "en": "Need a person"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "notification_variable_forbidden"
+    },
+    {
+      "name": "notification_unused_variable",
+      "base_example": "ai.danil.messaging.json",
+      "patch": {
+        "notifications": [
+          {
+            "key": "needs_human",
+            "opens_on": {
+              "event": "ai.danil.agents.assistance.changed.v1",
+              "when": {
+                "field": "state",
+                "in": [
+                  "needs_human"
+                ]
+              }
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.agents.assistance.changed.v1"
+              }
+            ],
+            "subject": {
+              "type": "conversation",
+              "fallback": {
+                "es": "Un cliente",
+                "en": "A customer"
+              }
+            },
+            "title": {
+              "es": "{subject.name} necesita una persona",
+              "en": "{subject.name} needs a person"
+            },
+            "variables": {
+              "reason": {
+                "field": "reason_code",
+                "labels": {
+                  "customer_requested": {
+                    "es": "Pidió hablar con una persona",
+                    "en": "Asked to talk to a person"
+                  },
+                  "agent_unsure": {
+                    "es": "La IA no está segura de qué responder",
+                    "en": "The AI is not sure what to answer"
+                  },
+                  "out_of_scope": {
+                    "es": "El tema está fuera de lo que atiende la IA",
+                    "en": "The topic is outside what the AI handles"
+                  }
+                }
+              }
+            },
+            "icon": "user-round",
+            "screen": "inbox",
+            "permission": "messaging:read",
+            "sound": true,
+            "group": {
+              "title": {
+                "es": "Necesitan una persona",
+                "en": "Need a person"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "notification_variable_unused"
+    },
+    {
+      "name": "notification_duplicate_key",
+      "base_example": "ai.danil.messaging.json",
+      "patch": {
+        "notifications": [
+          {
+            "key": "needs_human",
+            "opens_on": {
+              "event": "ai.danil.agents.assistance.changed.v1",
+              "when": {
+                "field": "state",
+                "in": [
+                  "needs_human"
+                ]
+              }
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.agents.assistance.changed.v1"
+              }
+            ],
+            "subject": {
+              "type": "conversation",
+              "fallback": {
+                "es": "Un cliente",
+                "en": "A customer"
+              }
+            },
+            "title": {
+              "es": "{subject.name} necesita una persona",
+              "en": "{subject.name} needs a person"
+            },
+            "body": {
+              "es": "{var.reason}",
+              "en": "{var.reason}"
+            },
+            "variables": {
+              "reason": {
+                "field": "reason_code",
+                "labels": {
+                  "customer_requested": {
+                    "es": "Pidió hablar con una persona",
+                    "en": "Asked to talk to a person"
+                  },
+                  "agent_unsure": {
+                    "es": "La IA no está segura de qué responder",
+                    "en": "The AI is not sure what to answer"
+                  },
+                  "out_of_scope": {
+                    "es": "El tema está fuera de lo que atiende la IA",
+                    "en": "The topic is outside what the AI handles"
+                  }
+                }
+              }
+            },
+            "icon": "user-round",
+            "screen": "inbox",
+            "permission": "messaging:read",
+            "sound": true,
+            "group": {
+              "title": {
+                "es": "Necesitan una persona",
+                "en": "Need a person"
+              }
+            }
+          },
+          {
+            "key": "needs_human",
+            "opens_on": {
+              "event": "ai.danil.agents.assistance.changed.v1",
+              "when": {
+                "field": "state",
+                "in": [
+                  "needs_human"
+                ]
+              }
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.agents.assistance.changed.v1"
+              }
+            ],
+            "subject": {
+              "type": "conversation",
+              "fallback": {
+                "es": "Un cliente",
+                "en": "A customer"
+              }
+            },
+            "title": {
+              "es": "{subject.name} necesita una persona",
+              "en": "{subject.name} needs a person"
+            },
+            "body": {
+              "es": "{var.reason}",
+              "en": "{var.reason}"
+            },
+            "variables": {
+              "reason": {
+                "field": "reason_code",
+                "labels": {
+                  "customer_requested": {
+                    "es": "Pidió hablar con una persona",
+                    "en": "Asked to talk to a person"
+                  },
+                  "agent_unsure": {
+                    "es": "La IA no está segura de qué responder",
+                    "en": "The AI is not sure what to answer"
+                  },
+                  "out_of_scope": {
+                    "es": "El tema está fuera de lo que atiende la IA",
+                    "en": "The topic is outside what the AI handles"
+                  }
+                }
+              }
+            },
+            "icon": "user-round",
+            "screen": "inbox",
+            "permission": "messaging:read",
+            "sound": true,
+            "group": {
+              "title": {
+                "es": "Necesitan una persona",
+                "en": "Need a person"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "notification_duplicate_key"
+    },
+    {
+      "name": "organization_core_event_reserved",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "events": [
+          {
+            "type": "ai.danil.extensions.cliente-erp.order.late.v1"
+          },
+          {
+            "type": "ai.danil.extensions.cliente-erp.order.solved.v1"
+          },
+          {
+            "type": "ai.danil.agents.assistance.changed.v1"
+          }
+        ],
+        "ui": {
+          "screens": [
+            {
+              "id": "orders",
+              "title": {
+                "es": "Pedidos",
+                "en": "Orders"
+              },
+              "render": "declared",
+              "view": {
+                "component": "list",
+                "tool": "order_status"
+              }
+            }
+          ],
+          "chat": []
+        },
+        "notifications": [
+          {
+            "key": "order_late",
+            "opens_on": {
+              "event": "ai.danil.extensions.cliente-erp.order.late.v1"
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.extensions.cliente-erp.order.solved.v1"
+              }
+            ],
+            "subject": {
+              "type": "object",
+              "fallback": {
+                "es": "Un pedido",
+                "en": "An order"
+              },
+              "name_from": {
+                "tool": "order_status",
+                "argument": "order_id",
+                "path": "number"
+              }
+            },
+            "title": {
+              "es": "{subject.name} está retrasado",
+              "en": "{subject.name} is late"
+            },
+            "body": {
+              "es": "Lleva {var.days} días. Avisa al cliente.",
+              "en": "{var.days} days late. Tell the customer."
+            },
+            "variables": {
+              "days": {
+                "field": "days_late",
+                "format": "number"
+              }
+            },
+            "icon": "truck",
+            "screen": "orders",
+            "sound": false,
+            "group": {
+              "title": {
+                "es": "{count} pedidos retrasados",
+                "en": "{count} late orders"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "event_type_reserved"
+    },
+    {
+      "name": "notification_event_of_another_plugin",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "events": [
+          {
+            "type": "ai.danil.extensions.cliente-erp.order.late.v1"
+          },
+          {
+            "type": "ai.danil.extensions.cliente-erp.order.solved.v1"
+          },
+          {
+            "type": "ai.danil.extensions.stripe.payment.succeeded.v1"
+          }
+        ],
+        "ui": {
+          "screens": [
+            {
+              "id": "orders",
+              "title": {
+                "es": "Pedidos",
+                "en": "Orders"
+              },
+              "render": "declared",
+              "view": {
+                "component": "list",
+                "tool": "order_status"
+              }
+            }
+          ],
+          "chat": []
+        },
+        "notifications": [
+          {
+            "key": "order_late",
+            "opens_on": {
+              "event": "ai.danil.extensions.stripe.payment.succeeded.v1"
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.extensions.cliente-erp.order.solved.v1"
+              }
+            ],
+            "subject": {
+              "type": "object",
+              "fallback": {
+                "es": "Un pedido",
+                "en": "An order"
+              },
+              "name_from": {
+                "tool": "order_status",
+                "argument": "order_id",
+                "path": "number"
+              }
+            },
+            "title": {
+              "es": "{subject.name} está retrasado",
+              "en": "{subject.name} is late"
+            },
+            "body": {
+              "es": "Lleva {var.days} días. Avisa al cliente.",
+              "en": "{var.days} days late. Tell the customer."
+            },
+            "variables": {
+              "days": {
+                "field": "days_late",
+                "format": "number"
+              }
+            },
+            "icon": "truck",
+            "screen": "orders",
+            "sound": false,
+            "group": {
+              "title": {
+                "es": "{count} pedidos retrasados",
+                "en": "{count} late orders"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "notification_foreign_event"
+    },
+    {
+      "name": "organization_conversation_subject",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "events": [
+          {
+            "type": "ai.danil.extensions.cliente-erp.order.late.v1"
+          },
+          {
+            "type": "ai.danil.extensions.cliente-erp.order.solved.v1"
+          }
+        ],
+        "ui": {
+          "screens": [
+            {
+              "id": "orders",
+              "title": {
+                "es": "Pedidos",
+                "en": "Orders"
+              },
+              "render": "declared",
+              "view": {
+                "component": "list",
+                "tool": "order_status"
+              }
+            }
+          ],
+          "chat": []
+        },
+        "notifications": [
+          {
+            "key": "order_late",
+            "opens_on": {
+              "event": "ai.danil.extensions.cliente-erp.order.late.v1"
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.extensions.cliente-erp.order.solved.v1"
+              }
+            ],
+            "subject": {
+              "type": "conversation",
+              "fallback": {
+                "es": "Un pedido",
+                "en": "An order"
+              }
+            },
+            "title": {
+              "es": "{subject.name} está retrasado",
+              "en": "{subject.name} is late"
+            },
+            "body": {
+              "es": "Lleva {var.days} días. Avisa al cliente.",
+              "en": "{var.days} days late. Tell the customer."
+            },
+            "variables": {
+              "days": {
+                "field": "days_late",
+                "format": "number"
+              }
+            },
+            "icon": "truck",
+            "screen": "orders",
+            "sound": false,
+            "group": {
+              "title": {
+                "es": "{count} pedidos retrasados",
+                "en": "{count} late orders"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "notification_subject_reserved"
+    },
+    {
+      "name": "notification_name_from_unknown_tool",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "events": [
+          {
+            "type": "ai.danil.extensions.cliente-erp.order.late.v1"
+          },
+          {
+            "type": "ai.danil.extensions.cliente-erp.order.solved.v1"
+          }
+        ],
+        "ui": {
+          "screens": [
+            {
+              "id": "orders",
+              "title": {
+                "es": "Pedidos",
+                "en": "Orders"
+              },
+              "render": "declared",
+              "view": {
+                "component": "list",
+                "tool": "order_status"
+              }
+            }
+          ],
+          "chat": []
+        },
+        "notifications": [
+          {
+            "key": "order_late",
+            "opens_on": {
+              "event": "ai.danil.extensions.cliente-erp.order.late.v1"
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.extensions.cliente-erp.order.solved.v1"
+              }
+            ],
+            "subject": {
+              "type": "object",
+              "fallback": {
+                "es": "Un pedido",
+                "en": "An order"
+              },
+              "name_from": {
+                "tool": "missing",
+                "argument": "order_id",
+                "path": "number"
+              }
+            },
+            "title": {
+              "es": "{subject.name} está retrasado",
+              "en": "{subject.name} is late"
+            },
+            "body": {
+              "es": "Lleva {var.days} días. Avisa al cliente.",
+              "en": "{var.days} days late. Tell the customer."
+            },
+            "variables": {
+              "days": {
+                "field": "days_late",
+                "format": "number"
+              }
+            },
+            "icon": "truck",
+            "screen": "orders",
+            "sound": false,
+            "group": {
+              "title": {
+                "es": "{count} pedidos retrasados",
+                "en": "{count} late orders"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "notification_name_source_invalid"
+    },
+    {
+      "name": "notification_name_without_source",
+      "base_example": "mx.cliente.erp.json",
+      "patch": {
+        "events": [
+          {
+            "type": "ai.danil.extensions.cliente-erp.order.late.v1"
+          },
+          {
+            "type": "ai.danil.extensions.cliente-erp.order.solved.v1"
+          }
+        ],
+        "ui": {
+          "screens": [
+            {
+              "id": "orders",
+              "title": {
+                "es": "Pedidos",
+                "en": "Orders"
+              },
+              "render": "declared",
+              "view": {
+                "component": "list",
+                "tool": "order_status"
+              }
+            }
+          ],
+          "chat": []
+        },
+        "notifications": [
+          {
+            "key": "order_late",
+            "opens_on": {
+              "event": "ai.danil.extensions.cliente-erp.order.late.v1"
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.extensions.cliente-erp.order.solved.v1"
+              }
+            ],
+            "subject": {
+              "type": "object",
+              "fallback": {
+                "es": "Un pedido",
+                "en": "An order"
+              }
+            },
+            "title": {
+              "es": "{subject.name} está retrasado",
+              "en": "{subject.name} is late"
+            },
+            "body": {
+              "es": "Lleva {var.days} días. Avisa al cliente.",
+              "en": "{var.days} days late. Tell the customer."
+            },
+            "variables": {
+              "days": {
+                "field": "days_late",
+                "format": "number"
+              }
+            },
+            "icon": "truck",
+            "screen": "orders",
+            "sound": false,
+            "group": {
+              "title": {
+                "es": "{count} pedidos retrasados",
+                "en": "{count} late orders"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "notification_variable_forbidden"
+    },
+    {
+      "name": "notification_close_same_condition",
+      "base_example": "ai.danil.messaging.json",
+      "patch": {
+        "notifications": [
+          {
+            "key": "needs_human",
+            "opens_on": {
+              "event": "ai.danil.agents.assistance.changed.v1",
+              "when": {
+                "field": "state",
+                "in": [
+                  "needs_human"
+                ]
+              }
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.agents.assistance.changed.v1",
+                "when": {
+                  "field": "state",
+                  "in": [
+                    "needs_human"
+                  ]
+                }
+              }
+            ],
+            "subject": {
+              "type": "conversation",
+              "fallback": {
+                "es": "Un cliente",
+                "en": "A customer"
+              }
+            },
+            "title": {
+              "es": "{subject.name} necesita una persona",
+              "en": "{subject.name} needs a person"
+            },
+            "body": {
+              "es": "{var.reason}",
+              "en": "{var.reason}"
+            },
+            "variables": {
+              "reason": {
+                "field": "reason_code",
+                "labels": {
+                  "customer_requested": {
+                    "es": "Pidió hablar con una persona",
+                    "en": "Asked to talk to a person"
+                  },
+                  "agent_unsure": {
+                    "es": "La IA no está segura de qué responder",
+                    "en": "The AI is not sure what to answer"
+                  },
+                  "out_of_scope": {
+                    "es": "El tema está fuera de lo que atiende la IA",
+                    "en": "The topic is outside what the AI handles"
+                  }
+                }
+              }
+            },
+            "icon": "user-round",
+            "screen": "inbox",
+            "permission": "messaging:read",
+            "sound": true,
+            "group": {
+              "title": {
+                "es": "Necesitan una persona",
+                "en": "Need a person"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "notification_never_closes"
+    },
+    {
+      "name": "notification_one_close_never_reached",
+      "base_example": "ai.danil.messaging.json",
+      "patch": {
+        "notifications": [
+          {
+            "key": "needs_human",
+            "opens_on": {
+              "event": "ai.danil.agents.assistance.changed.v1",
+              "when": {
+                "field": "state",
+                "in": [
+                  "needs_human"
+                ]
+              }
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.agents.assistance.changed.v1",
+                "when": {
+                  "field": "state",
+                  "in": [
+                    "needs_human"
+                  ]
+                }
+              },
+              {
+                "event": "ai.danil.agents.assistance.changed.v1",
+                "when": {
+                  "field": "state",
+                  "in": [
+                    "ai_active"
+                  ]
+                }
+              }
+            ],
+            "subject": {
+              "type": "conversation",
+              "fallback": {
+                "es": "Un cliente",
+                "en": "A customer"
+              }
+            },
+            "title": {
+              "es": "{subject.name} necesita una persona",
+              "en": "{subject.name} needs a person"
+            },
+            "body": {
+              "es": "{var.reason}",
+              "en": "{var.reason}"
+            },
+            "variables": {
+              "reason": {
+                "field": "reason_code",
+                "labels": {
+                  "customer_requested": {
+                    "es": "Pidió hablar con una persona",
+                    "en": "Asked to talk to a person"
+                  },
+                  "agent_unsure": {
+                    "es": "La IA no está segura de qué responder",
+                    "en": "The AI is not sure what to answer"
+                  },
+                  "out_of_scope": {
+                    "es": "El tema está fuera de lo que atiende la IA",
+                    "en": "The topic is outside what the AI handles"
+                  }
+                }
+              }
+            },
+            "icon": "user-round",
+            "screen": "inbox",
+            "permission": "messaging:read",
+            "sound": true,
+            "group": {
+              "title": {
+                "es": "Necesitan una persona",
+                "en": "Need a person"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "notification_never_closes"
+    },
+    {
+      "name": "notification_direction_override",
+      "base_example": "ai.danil.messaging.json",
+      "patch": {
+        "notifications": [
+          {
+            "key": "needs_human",
+            "opens_on": {
+              "event": "ai.danil.agents.assistance.changed.v1",
+              "when": {
+                "field": "state",
+                "in": [
+                  "needs_human"
+                ]
+              }
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.agents.assistance.changed.v1"
+              }
+            ],
+            "subject": {
+              "type": "conversation",
+              "fallback": {
+                "es": "Un cliente",
+                "en": "A customer"
+              }
+            },
+            "title": {
+              "es": "{subject.name} \u202enecesita ayuda",
+              "en": "{subject.name} needs a person"
+            },
+            "body": {
+              "es": "{var.reason}",
+              "en": "{var.reason}"
+            },
+            "variables": {
+              "reason": {
+                "field": "reason_code",
+                "labels": {
+                  "customer_requested": {
+                    "es": "Pidió hablar con una persona",
+                    "en": "Asked to talk to a person"
+                  },
+                  "agent_unsure": {
+                    "es": "La IA no está segura de qué responder",
+                    "en": "The AI is not sure what to answer"
+                  },
+                  "out_of_scope": {
+                    "es": "El tema está fuera de lo que atiende la IA",
+                    "en": "The topic is outside what the AI handles"
+                  }
+                }
+              }
+            },
+            "icon": "user-round",
+            "screen": "inbox",
+            "permission": "messaging:read",
+            "sound": true,
+            "group": {
+              "title": {
+                "es": "Necesitan una persona",
+                "en": "Need a person"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "notification_text_invalid"
+    },
+    {
+      "name": "notification_zero_width_label",
+      "base_example": "ai.danil.messaging.json",
+      "patch": {
+        "notifications": [
+          {
+            "key": "needs_human",
+            "opens_on": {
+              "event": "ai.danil.agents.assistance.changed.v1",
+              "when": {
+                "field": "state",
+                "in": [
+                  "needs_human"
+                ]
+              }
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.agents.assistance.changed.v1"
+              }
+            ],
+            "subject": {
+              "type": "conversation",
+              "fallback": {
+                "es": "Un cliente",
+                "en": "A customer"
+              }
+            },
+            "title": {
+              "es": "{subject.name} necesita una persona",
+              "en": "{subject.name} needs a person"
+            },
+            "body": {
+              "es": "{var.reason}",
+              "en": "{var.reason}"
+            },
+            "variables": {
+              "reason": {
+                "field": "reason_code",
+                "labels": {
+                  "customer_requested": {
+                    "es": "Pidió hablar con una persona",
+                    "en": "Asked to talk to a person"
+                  },
+                  "agent_unsure": {
+                    "es": "La IA no está segura de qué responder",
+                    "en": "The AI is\u200bnot sure"
+                  },
+                  "out_of_scope": {
+                    "es": "El tema está fuera de lo que atiende la IA",
+                    "en": "The topic is outside what the AI handles"
+                  }
+                }
+              }
+            },
+            "icon": "user-round",
+            "screen": "inbox",
+            "permission": "messaging:read",
+            "sound": true,
+            "group": {
+              "title": {
+                "es": "Necesitan una persona",
+                "en": "Need a person"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "notification_text_invalid"
+    },
+    {
+      "name": "notification_event_data_in_title",
+      "base_example": "ai.danil.messaging.json",
+      "patch": {
+        "notifications": [
+          {
+            "key": "needs_human",
+            "opens_on": {
+              "event": "ai.danil.agents.assistance.changed.v1",
+              "when": {
+                "field": "state",
+                "in": [
+                  "needs_human"
+                ]
+              }
+            },
+            "closes_on": [
+              {
+                "event": "ai.danil.agents.assistance.changed.v1"
+              }
+            ],
+            "subject": {
+              "type": "conversation",
+              "fallback": {
+                "es": "Un cliente",
+                "en": "A customer"
+              }
+            },
+            "title": {
+              "es": "{var.reason}",
+              "en": "{subject.name} needs a person"
+            },
+            "body": {
+              "es": "{var.reason}",
+              "en": "{var.reason}"
+            },
+            "variables": {
+              "reason": {
+                "field": "reason_code",
+                "labels": {
+                  "customer_requested": {
+                    "es": "Pidió hablar con una persona",
+                    "en": "Asked to talk to a person"
+                  },
+                  "agent_unsure": {
+                    "es": "La IA no está segura de qué responder",
+                    "en": "The AI is not sure what to answer"
+                  },
+                  "out_of_scope": {
+                    "es": "El tema está fuera de lo que atiende la IA",
+                    "en": "The topic is outside what the AI handles"
+                  }
+                }
+              }
+            },
+            "icon": "user-round",
+            "screen": "inbox",
+            "permission": "messaging:read",
+            "sound": true,
+            "group": {
+              "title": {
+                "es": "Necesitan una persona",
+                "en": "Need a person"
+              }
+            }
+          }
+        ]
+      },
+      "expected_code": "notification_variable_forbidden"
     }
   ]
 }

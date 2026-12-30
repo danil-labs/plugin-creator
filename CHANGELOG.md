@@ -2,6 +2,14 @@
 
 All notable changes to `danil-labs/plugin-creator` are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- `notifications[]` in the mirrored `extension-manifest-v1` contract: notices a plugin can raise in the Danil notification center, with `notification_*` diagnostic codes. Additive: existing manifests stay valid.
+- Guide section 2.6 and an example notice in the `full-ui` template.
+- `ai.danil.atlassian` and `ai.danil.notion` in the mirrored conformance examples.
+
 ## [1.0.0] — 2026-12-15
 
 ### Added
