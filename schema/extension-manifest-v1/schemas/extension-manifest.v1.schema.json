@@ -565,6 +565,14 @@
         "$ref": "#/$defs/notificationSpec"
       }
     },
+    "limitations": {
+      "type": "array",
+      "description": "Limitaciones explícitas del plugin (aditivo y opcional en v1). Declara qué no puede hacer este plugin y por qué (límite del proveedor o decisión documentada) para mostrarlo en la ficha del plugin.",
+      "maxItems": 16,
+      "items": {
+        "$ref": "#/$defs/limitationSpec"
+      }
+    },
     "billing": {
       "type": "object",
       "properties": {
@@ -1270,6 +1278,14 @@
         "body_template": {
           "type": "object"
         },
+        "body_encoding": {
+          "type": "string",
+          "description": "Codificación del cuerpo saliente: 'json' (predeterminado, application/json) o 'form_urlencoded' (application/x-www-form-urlencoded, UTF-8; objetos anidados a[b]=v y arreglos a[0]=v). Prohibido en peticiones solo GET.",
+          "enum": [
+            "json",
+            "form_urlencoded"
+          ]
+        },
         "allowed_param_headers": {
           "type": "array",
           "items": {
@@ -1433,6 +1449,14 @@
         },
         "headers_template": {
           "type": "object"
+        },
+        "body_encoding": {
+          "type": "string",
+          "description": "Codificación del cuerpo saliente para métodos con cuerpo: 'json' (predeterminado) o 'form_urlencoded' (application/x-www-form-urlencoded, UTF-8). Prohibido si allowed_methods solo incluye GET.",
+          "enum": [
+            "json",
+            "form_urlencoded"
+          ]
         },
         "auth_mode": {
           "type": "string",
@@ -2526,6 +2550,45 @@
           },
           "additionalProperties": false,
           "description": "Encabezado cuando hay varios del mismo aviso. Solo admite {count} y {workspace.name}."
+        }
+      },
+      "additionalProperties": false
+    },
+    "limitationSpec": {
+      "type": "object",
+      "description": "Limitación individual declarada por el plugin para su ficha: qué no puede hacer (summary), por qué (why y reason: provider o decision) y enlace HTTPS opcional a documentación (doc_url).",
+      "required": [
+        "id",
+        "reason",
+        "summary",
+        "why"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+        },
+        "reason": {
+          "type": "string",
+          "description": "Origen de la limitación: 'provider' (límite técnico, de API, de alcance o política del proveedor externo) o 'decision' (decisión explícita y documentada de alcance, seguridad o producto).",
+          "enum": [
+            "provider",
+            "decision"
+          ]
+        },
+        "summary": {
+          "$ref": "#/$defs/localizedText",
+          "description": "Qué no puede hacer el plugin, en texto plano claro para personas."
+        },
+        "why": {
+          "$ref": "#/$defs/localizedText",
+          "description": "Por qué existe la limitación, en texto plano claro para personas."
+        },
+        "doc_url": {
+          "$ref": "#/$defs/httpsStandardUrl",
+          "description": "Enlace HTTPS opcional a la documentación del proveedor o decisión pública que respalda la limitación."
         }
       },
       "additionalProperties": false

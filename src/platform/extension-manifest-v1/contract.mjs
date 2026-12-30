@@ -161,6 +161,7 @@ export const GOOGLE_OAUTH_ALLOWED_SCOPES = Object.freeze([
   "email",
   "https://www.googleapis.com/auth/calendar.events",
   "https://www.googleapis.com/auth/calendar.freebusy",
+  "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
   "https://www.googleapis.com/auth/drive.file",
   "https://www.googleapis.com/auth/gmail.send",
 ]);
@@ -743,6 +744,114 @@ function validateNotifications(manifest, { id, tier, errors }) {
       for (const [code, text] of Object.entries(variable?.labels ?? {}))
         checkText(text, `variables.${name}.${code}`, new Set());
     checkText(subject?.fallback, "subject.fallback", new Set());
+  }
+}
+
+const LIMITATION_ID_RE = /^[a-z][a-z0-9_-]{0,63}$/;
+const LIMITATION_REASONS = new Set(["provider", "decision"]);
+const LIMITATION_ALLOWED_KEYS = new Set(["id", "reason", "summary", "why", "doc_url"]);
+const MAX_LIMITATIONS = 16;
+const LIMITATION_TEXT_MAX_LENGTH = 240;
+
+/**
+ * `limitations[]` (opcional, aditivo en v1): limitaciones explícitas declaradas para la ficha del plugin.
+ * Cada entrada explica qué no puede hacer el plugin (`summary`), por qué (`why`) y si proviene de un límite
+ * del proveedor (`provider`) o de una decisión explícita (`decision`), con enlace HTTPS opcional (`doc_url`).
+ */
+function validateLimitations(manifest, { tier, errors, validateDeclaredHost }) {
+  if (manifest.limitations === undefined) return;
+  const fail = (code, detail) => errors.push({ code, detail });
+  if (!Array.isArray(manifest.limitations)) {
+    fail("limitation_invalid", "limitations debe ser un arreglo");
+    return;
+  }
+  if (manifest.limitations.length > MAX_LIMITATIONS) {
+    fail("limitation_too_many", `limitations admite como máximo ${MAX_LIMITATIONS} entradas`);
+  }
+  const requireEn = tier === "first_party" || tier === "verified";
+  const seenIds = new Set();
+  for (let i = 0; i < manifest.limitations.length; i += 1) {
+    const entry = manifest.limitations[i];
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      fail("limitation_invalid", `limitations[${i}] debe ser un objeto`);
+      continue;
+    }
+    const label = `limitations[${typeof entry.id === "string" ? `'${entry.id}'` : i}]`;
+    for (const key of Object.keys(entry)) {
+      if (!LIMITATION_ALLOWED_KEYS.has(key)) {
+        fail("limitation_invalid", `${label}.${key}: clave no admitida`);
+      }
+    }
+    if (typeof entry.id !== "string" || !LIMITATION_ID_RE.test(entry.id)) {
+      fail("limitation_id_invalid", `${label}: id inválido`);
+    } else if (seenIds.has(entry.id)) {
+      fail("limitation_duplicate_id", `${label}: id repetido`);
+    } else {
+      seenIds.add(entry.id);
+    }
+    if (typeof entry.reason !== "string" || !LIMITATION_REASONS.has(entry.reason)) {
+      fail("limitation_reason_invalid", `${label}: reason debe ser 'provider' o 'decision'`);
+    }
+    const checkLocalized = (value, field) => {
+      if (!value || typeof value !== "object" || Array.isArray(value)) {
+        fail("limitation_text_invalid", `${label}.${field} debe ser un objeto localizado { es, en? }`);
+        return;
+      }
+      for (const key of Object.keys(value)) {
+        if (key !== "es" && key !== "en") {
+          fail("limitation_text_invalid", `${label}.${field}.${key}: idioma no admitido`);
+        }
+      }
+      for (const locale of ["es", "en"]) {
+        const raw = value[locale];
+        const mustExist = locale === "es" || requireEn;
+        if (raw === undefined) {
+          if (mustExist) fail("limitation_text_invalid", `${label}.${field}.${locale}: falta el texto`);
+          continue;
+        }
+        if (
+          typeof raw !== "string" ||
+          raw.trim().length === 0 ||
+          [...raw].length > LIMITATION_TEXT_MAX_LENGTH ||
+          NOTIFICATION_HIDDEN_RE.test(raw)
+        ) {
+          fail(
+            "limitation_text_invalid",
+            `${label}.${field}.${locale}: exige texto plano no vacío (<= ${LIMITATION_TEXT_MAX_LENGTH} caracteres, sin controles ni saltos de línea)`,
+          );
+          continue;
+        }
+        if (NOTIFICATION_LINK_RE.test(raw)) {
+          fail(
+            "limitation_link_forbidden",
+            `${label}.${field}.${locale}: no admite enlaces embebidos; usa doc_url`,
+          );
+        }
+      }
+    };
+    checkLocalized(entry.summary, "summary");
+    checkLocalized(entry.why, "why");
+    if (entry.doc_url !== undefined) {
+      if (typeof entry.doc_url !== "string" || /\s|[\x00-\x1f\x7f]/.test(entry.doc_url)) {
+        fail(
+          "limitation_doc_url_invalid",
+          `${label}.doc_url exige URL HTTPS estándar sin espacios, saltos de línea ni caracteres de control`,
+        );
+        continue;
+      }
+      if (targetsInferencePath(entry.doc_url)) {
+        fail("ai_execution_forbidden", `${label}.doc_url no puede apuntar a /v1/credits/inference`);
+      }
+      const docHost = extractHttpsBaseUrlHost(entry.doc_url);
+      if (!docHost) {
+        fail(
+          "limitation_doc_url_invalid",
+          `${label}.doc_url exige URL HTTPS estándar sin userinfo, puerto no estándar, query ni fragment`,
+        );
+      } else {
+        validateDeclaredHost(docHost, `${label}.doc_url`);
+      }
+    }
   }
 }
 
@@ -2246,6 +2355,27 @@ export function validateExtensionManifest(manifest) {
           }
         }
 
+        if (tpl.body_encoding !== undefined) {
+          if (tpl.body_encoding !== "json" && tpl.body_encoding !== "form_urlencoded") {
+            errors.push({
+              code: "http_template_body_encoding_invalid",
+              detail: `http_template.body_encoding de '${tool.name}' debe ser 'json' o 'form_urlencoded'`,
+            });
+          } else if (tpl.body_encoding === "form_urlencoded") {
+            const getOnly = hasGenericFields
+              ? Array.isArray(tpl.allowed_methods) &&
+                tpl.allowed_methods.length > 0 &&
+                tpl.allowed_methods.every((m) => m === "GET")
+              : tpl.method === "GET";
+            if (getOnly) {
+              errors.push({
+                code: "http_template_body_encoding_method_invalid",
+                detail: `http_template.body_encoding='form_urlencoded' en '${tool.name}' no se admite en herramientas solo GET`,
+              });
+            }
+          }
+        }
+
         const configKeys = collectConfigPlaceholders(tpl);
         if (configKeys.size > 0) {
           const forbiddenInputKeys = new Set(["config"]);
@@ -2821,6 +2951,7 @@ export function validateExtensionManifest(manifest) {
   }
 
   validateNotifications(manifest, { id, tier, errors });
+  validateLimitations(manifest, { tier, errors, validateDeclaredHost });
 
   return { ok: errors.length === 0, errors };
 }

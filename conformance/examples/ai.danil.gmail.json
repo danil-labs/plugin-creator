@@ -112,6 +112,21 @@
       "description": "Aviso de nuevo mensaje en Gmail (solo identificadores, sin contenido)."
     }
   ],
+  "limitations": [
+    {
+      "id": "no_inbox_read",
+      "reason": "decision",
+      "summary": {
+        "es": "No lee, busca ni modifica correos de tu bandeja",
+        "en": "Cannot read, search, or modify emails in your inbox"
+      },
+      "why": {
+        "es": "Solo solicita permiso de envío para mantener el acceso mínimo y evitar leer tus mensajes",
+        "en": "Only requests send permission to keep access minimal and avoid reading your mailbox"
+      },
+      "doc_url": "https://developers.google.com/workspace/gmail/api/auth/scopes"
+    }
+  ],
   "ui": {
     "screens": [],
     "chat": []
