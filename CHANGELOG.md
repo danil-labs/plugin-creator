@@ -11,6 +11,7 @@ All notable changes to `danil-labs/plugin-creator` are documented in this file.
 - `event_type_reserved` in the diagnostic codes of `SPEC.md`.
 - `ai.danil.atlassian` and `ai.danil.notion` in the mirrored conformance examples.
 - `limitations[]` (`limitation_*` diagnostic codes) and `http_template.body_encoding` (`json` | `form_urlencoded`, `http_template_body_encoding_*` diagnostic codes) in the mirrored `extension-manifest-v1` contract, `SPEC.md`, and `GUIDE.md`. Additive: existing manifests stay valid.
+- `approval.kind: "change"` and optional declarative `cli[].broker.approval_policy` (with `detail_fields[]`, fail-closed `default_write: "require_approval"`, and `cli_approval_policy_*` diagnostic codes) in the mirrored `extension-manifest-v1` contract and `SPEC.md`. Additive: existing manifests stay valid.
 
 ## [1.0.0] — 2026-12-15
 

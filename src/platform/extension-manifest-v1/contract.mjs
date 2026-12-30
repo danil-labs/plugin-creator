@@ -40,8 +40,26 @@ export const HTTP_TEMPLATE_ALLOWED_METHODS = Object.freeze([
 ]);
 const HTTP_TEMPLATE_ALLOWED_METHODS_SET = new Set(HTTP_TEMPLATE_ALLOWED_METHODS);
 
-export const APPROVAL_KINDS = Object.freeze(["delete", "send", "money", "install_plugin"]);
+export const APPROVAL_KINDS = Object.freeze(["delete", "send", "money", "change", "install_plugin"]);
 const APPROVAL_KINDS_SET = new Set(APPROVAL_KINDS);
+
+export const CLI_APPROVAL_PRIVATE_RESERVED_TOKENS = Object.freeze([
+  "secrets",
+  "keys",
+  "tokens",
+  "permissions",
+  "collaborators",
+  "members",
+  "roles",
+  "hooks",
+  "webhooks",
+  "billing",
+  "transfer",
+  "visibility",
+  "protection",
+  "rulesets",
+  "workflows",
+]);
 
 export const DELETE_VERBS = Object.freeze([
   "delete",
@@ -461,6 +479,101 @@ function validateSafeRegex(pattern, label, errors, { invalidCode, unsafeCode, re
       code: invalidCode,
       detail: `${label} no compila como RegExp válida: '${pattern}'`,
     });
+  }
+}
+
+function isOpenWildcardAllowPattern(pattern) {
+  if (typeof pattern !== "string") return true;
+  const trimmed = pattern.trim();
+  if (trimmed.length === 0) return true;
+  if (trimmed.includes("/**")) return true;
+  const stripped = trimmed.replace(/^\^/, "").replace(/\$$/, "");
+  if (stripped === "/" || stripped === "/*" || stripped === ".*" || stripped === ".+" || stripped === "/.*" || stripped === "/.+") {
+    return true;
+  }
+  // Exigir al menos un segmento literal de ruta de >= 2 caracteres alfanuméricos.
+  const withoutRegexTokens = stripped
+    .replace(/\[[^\]]*\]/g, "")
+    .replace(/\([^)]*\)/g, "")
+    .replace(/[\\.*+?^${}|]/g, "");
+  return !/[a-zA-Z0-9]{2,}/.test(withoutRegexTokens);
+}
+
+function containsReservedPrivateToken(raw) {
+  if (typeof raw !== "string") return null;
+  const lower = raw.toLowerCase();
+  for (const tok of CLI_APPROVAL_PRIVATE_RESERVED_TOKENS) {
+    if (lower.includes(tok)) return tok;
+  }
+  return null;
+}
+
+function validateCliApprovalPolicy(policy, cliId, tier, errors) {
+  if (!policy || typeof policy !== "object" || Array.isArray(policy)) {
+    errors.push({
+      code: "cli_approval_policy_invalid",
+      detail: `cli '${cliId}' broker.approval_policy debe ser un objeto`,
+    });
+    return;
+  }
+  if (policy.default_write !== "require_approval") {
+    errors.push({
+      code: "cli_approval_policy_default_write_invalid",
+      detail: `cli '${cliId}' broker.approval_policy.default_write debe ser 'require_approval'`,
+    });
+  }
+  const isPrivate = tier === "organization";
+  for (const rule of policy.allow_writes ?? []) {
+    if (!rule || typeof rule !== "object") continue;
+    if (rule.path_pattern !== undefined) {
+      validateBrokerRegex(rule.path_pattern, `cli '${cliId}' approval_policy.allow_writes.path_pattern`, errors, {
+        requireAnchors: true,
+      });
+    }
+    if (isPrivate) {
+      if (rule.method === "DELETE") {
+        errors.push({
+          code: "cli_approval_policy_private_delete_allow",
+          detail: `cli '${cliId}' (plugin privado): allow_writes no puede eximir peticiones DELETE`,
+        });
+      }
+      if (rule.channel === "rest" && isOpenWildcardAllowPattern(rule.path_pattern)) {
+        errors.push({
+          code: "cli_approval_policy_private_wildcard_allow",
+          detail: `cli '${cliId}' (plugin privado): allow_writes no admite patrones comodín abiertos ('${rule.path_pattern ?? ""}')`,
+        });
+      }
+      const reservedPath = containsReservedPrivateToken(rule.path_pattern);
+      const reservedMut = containsReservedPrivateToken(rule.mutation_name);
+      if (reservedPath || reservedMut) {
+        errors.push({
+          code: "cli_approval_policy_private_reserved_allow",
+          detail: `cli '${cliId}' (plugin privado): allow_writes no puede eximir la ruta/mutación sensible '${reservedPath ?? reservedMut}'`,
+        });
+      }
+    }
+  }
+  for (const rule of policy.require_approval ?? []) {
+    if (!rule || typeof rule !== "object") continue;
+    if (rule.path_pattern !== undefined) {
+      validateBrokerRegex(rule.path_pattern, `cli '${cliId}' approval_policy.require_approval.path_pattern`, errors, {
+        requireAnchors: true,
+      });
+    }
+    if (isPrivate && rule.bind_body_hash === false) {
+      errors.push({
+        code: "cli_approval_policy_private_unbind_body_hash",
+        detail: `cli '${cliId}' (plugin privado): require_approval '${rule.action_id}' no puede fijar bind_body_hash=false`,
+      });
+    }
+  }
+  for (const rule of policy.manual_only ?? []) {
+    if (!rule || typeof rule !== "object") continue;
+    if (rule.path_pattern !== undefined) {
+      validateBrokerRegex(rule.path_pattern, `cli '${cliId}' approval_policy.manual_only.path_pattern`, errors, {
+        requireAnchors: true,
+      });
+    }
   }
 }
 
@@ -1561,6 +1674,10 @@ export function validateExtensionManifest(manifest) {
 
       for (const rule of broker.confirm_destructive ?? []) {
         validateBrokerRegex(rule?.path_pattern, `cli '${cliFace.id}' confirm_destructive.path_pattern`, errors);
+      }
+
+      if (broker.approval_policy !== undefined) {
+        validateCliApprovalPolicy(broker.approval_policy, cliFace.id, tier, errors);
       }
     }
   }
