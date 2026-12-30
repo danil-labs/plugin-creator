@@ -99,7 +99,6 @@ Declare a notice only when **a person has to do something**. News, tips, promoti
       },
       "icon": "badge-check",
       "screen": "pipeline",
-      "permission": "crm-studio:read",
       "sound": true,
       "group": { "title": { "es": "Esperan tu aprobación", "en": "Waiting for your approval" } }
     }
@@ -112,7 +111,7 @@ Declare a notice only when **a person has to do something**. News, tips, promoti
 - **Names are read by the viewer.** `{subject.name}` is resolved with the session of the person looking at the notice, through your own read tool (`name_from`, whose `axes.actor` must include `person`). If that fails, `fallback` is shown.
 - **Closed variables only:** `{subject.name}`, `{workspace.name}` and declared `{var.<name>}`. `title` does not accept `{var.*}`, and `group.title` accepts only `{count}` and `{workspace.name}`. Links are rejected.
 - **It opens your screen.** `screen` is one of your `ui.screens[].id`. Private plugins (`tier: "organization"`) use a screen drawn by Danil (`render: "declared"`), because they cannot ship an iframe.
-- **`permission`** limits who sees it to people holding that read scope. Without it, everyone with access to the workspace sees it (`first_party` plugins must declare it).
+- **Leave `permission` out unless your plugin is `first_party`.** It limits who sees the notice to people holding that Danil read scope, and `first_party` plugins must declare it. Danil does not grant a plugin's own scopes (such as `crm-studio:read`) to people today, so a notice that asks for one is shown to nobody. Without it, everyone with access to the workspace sees the notice.
 - **Sound is the person's choice.** `sound: true` means it *may* sound; notices from plugins not published by Danil stay silent until the person allows them.
 - **You can only speak for yourself.** A plugin listens to its own events (`ai.danil.extensions.<slug>.*`), only in organizations where it is installed, and within a limit per plugin and organization. Danil shows your plugin's name next to each notice.
 - **Uninstalling cleans up.** Open notices close and their preferences disappear.
