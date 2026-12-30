@@ -27,7 +27,8 @@
         "openid",
         "email",
         "https://www.googleapis.com/auth/calendar.events",
-        "https://www.googleapis.com/auth/calendar.freebusy"
+        "https://www.googleapis.com/auth/calendar.freebusy",
+        "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
       ],
       "permissions": [
         {
@@ -46,6 +47,15 @@
           "label": {
             "es": "Consultar cuándo estás libre u ocupado",
             "en": "Check when you're free or busy"
+          }
+        },
+        {
+          "scopes": [
+            "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
+          ],
+          "label": {
+            "es": "Ver la lista de tus calendarios",
+            "en": "See the list of your calendars"
           }
         },
         {

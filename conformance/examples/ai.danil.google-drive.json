@@ -190,6 +190,21 @@
       "description": "Aviso de cambio en un archivo visible de Google Drive (solo identificadores, sin contenido)."
     }
   ],
+  "limitations": [
+    {
+      "id": "only_danil_created_files",
+      "reason": "decision",
+      "summary": {
+        "es": "Solo ve y edita archivos creados o abiertos con Danil",
+        "en": "Only accesses files created or opened with Danil"
+      },
+      "why": {
+        "es": "Usa acceso por archivo en lugar de acceso total a tu unidad para proteger el resto de tus documentos",
+        "en": "Uses per-file access instead of full Drive access to keep the rest of your documents private"
+      },
+      "doc_url": "https://developers.google.com/workspace/drive/api/guides/api-specific-auth"
+    }
+  ],
   "ui": {
     "screens": [],
     "chat": []
