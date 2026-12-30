@@ -225,7 +225,6 @@
       },
       "icon": "badge-check",
       "screen": "pipeline",
-      "permission": "crm-studio:read",
       "sound": true,
       "group": {
         "title": { "es": "Esperan tu aprobación", "en": "Waiting for your approval" }

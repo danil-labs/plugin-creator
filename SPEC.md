@@ -165,6 +165,7 @@ The validator emits stable machine-readable error codes identical to `danil-cont
 | `agent_connector_payment_class_mismatch` | Payment tool in `agent_connector.tools` does not pair `class: "payment"` with `axes.effect: "payment"` |
 | `notification_invalid`, `notification_duplicate_key` | A notice is not an object, or repeats a `key` |
 | `notification_event_undeclared` | A notice uses an event missing from `events[]` |
+| `event_type_reserved` | A non-`first_party` plugin declares an event outside `ai.danil.extensions.*` |
 | `notification_foreign_event` | A notice listens to another plugin's events; own events start with `ai.danil.extensions.<slug>.` |
 | `notification_without_close`, `notification_never_closes` | A notice declares no closing event, or a closing event always reopens it |
 | `notification_unknown_screen` | `screen` is not an id in `ui.screens[]` |
