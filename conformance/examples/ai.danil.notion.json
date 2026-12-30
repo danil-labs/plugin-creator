@@ -1,0 +1,66 @@
+{
+  "manifest_version": 1,
+  "id": "ai.danil.notion",
+  "slug": "notion",
+  "version": "1.0.0",
+  "publisher": { "id": "danil", "tier": "first_party" },
+  "scope": "vertical",
+  "install_scope": "organization",
+  "removable": true,
+  "default_installed": false,
+  "plan_minimum": "pro",
+  "display": {
+    "name": {
+      "es": "Notion",
+      "en": "Notion"
+    },
+    "summary": {
+      "es": "Busca, lee, crea y edita páginas y bases de datos en Notion a través de su servidor MCP oficial.",
+      "en": "Search, read, create, and edit Notion pages and databases via Notion's official MCP server."
+    },
+    "icon": "file-text"
+  },
+  "base": { "axes_version": 1 },
+  "auth": [
+    {
+      "id": "notion_mcp",
+      "kind": "mcp_oauth"
+    }
+  ],
+  "servers": [
+    {
+      "id": "notion_mcp_server",
+      "runtime": "remote_mcp",
+      "auth": "notion_mcp",
+      "remote_url": "https://mcp.notion.com/mcp"
+    }
+  ],
+  "tools": [],
+  "connections": [
+    {
+      "id": "notion_account",
+      "kind": "oauth_account",
+      "title": {
+        "es": "Cuenta de Notion",
+        "en": "Notion account"
+      },
+      "auth": "notion_mcp"
+    }
+  ],
+  "agent_connector": {
+    "tools": []
+  },
+  "ui": {
+    "rail": [],
+    "screens": [],
+    "viewers": [],
+    "chat": [],
+    "menus": []
+  },
+  "permissions": {
+    "hosts": ["mcp.notion.com"],
+    "danil_scopes": [],
+    "data": ["org"],
+    "effects": ["read", "write", "destructive"]
+  }
+}

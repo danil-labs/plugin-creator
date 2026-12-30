@@ -28,6 +28,36 @@
         "email",
         "https://www.googleapis.com/auth/calendar.events",
         "https://www.googleapis.com/auth/calendar.freebusy"
+      ],
+      "permissions": [
+        {
+          "scopes": [
+            "https://www.googleapis.com/auth/calendar.events"
+          ],
+          "label": {
+            "es": "Ver, crear, cambiar y borrar eventos de tus calendarios",
+            "en": "See, create, change and delete events on your calendars"
+          }
+        },
+        {
+          "scopes": [
+            "https://www.googleapis.com/auth/calendar.freebusy"
+          ],
+          "label": {
+            "es": "Consultar cuándo estás libre u ocupado",
+            "en": "Check when you're free or busy"
+          }
+        },
+        {
+          "scopes": [
+            "openid",
+            "email"
+          ],
+          "label": {
+            "es": "Saber qué cuenta de Google conectaste",
+            "en": "Know which Google account you connected"
+          }
+        }
       ]
     }
   ],

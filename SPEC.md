@@ -47,7 +47,8 @@ Optional top-level fields:
 | `clis` | Array of `{ name, artifact, hosts? }` | Legacy local CLI executables exposed to task agents with declared proxy hosts |
 | `artifacts` | Array of `{ id, version, targets }` | Content-addressed binary downloads (`https://` URL + 64-hex `sha256` per target triple) |
 | `connections` | Array of `{ id, kind, title, auth?, providers? }` | **Connections face** (optional): accounts, channels, or sites admins can connect |
-| `events` | Array of `{ type, description? }` | Normalized webhook events (`^ai\.danil\.extensions\.[a-z0-9_.-]+\.v[0-9]+$`) |
+| `events` | Array of `{ type, description? }` | Versioned facts the plugin emits: `ai.danil.extensions.<slug>.*.v<n>`. `first_party` plugins may also list facts from a Danil core service |
+| `notifications` | Array of `notificationSpec` (≤ 20) | Notices the plugin can put in the Danil notification center: which event opens each one, which events close it, bilingual text with closed variables, icon, `ui.screens[].id` to open, read permission, sound and grouping |
 | `billing` | `{ meters[] }` | Usage meters (`{ id, unit }`); `unit` **MUST NOT** be `conversation` / `conversación` |
 | `integrity` | `{ bundle_sha256, signatures[] }` | Bundle SHA-256 and detached ES256 JWS signatures (`publisher`, `danil-registry`) |
 
@@ -162,4 +163,14 @@ The validator emits stable machine-readable error codes identical to `danil-cont
 | `agent_connector_actor_mismatch` | Tool in `agent_connector.tools` declares `axes.actor` without `channel_agent` |
 | `agent_connector_destructive_forbidden` | `class: "destructive"` tool in `agent_connector.tools` is not listed in `constraints.reviewed_destructive_tools` |
 | `agent_connector_payment_class_mismatch` | Payment tool in `agent_connector.tools` does not pair `class: "payment"` with `axes.effect: "payment"` |
+| `notification_invalid`, `notification_duplicate_key` | A notice is not an object, or repeats a `key` |
+| `notification_event_undeclared` | A notice uses an event missing from `events[]` |
+| `notification_foreign_event` | A notice listens to another plugin's events; own events start with `ai.danil.extensions.<slug>.` |
+| `notification_without_close`, `notification_never_closes` | A notice declares no closing event, or a closing event always reopens it |
+| `notification_unknown_screen` | `screen` is not an id in `ui.screens[]` |
+| `notification_permission_required`, `notification_permission_undeclared` | A `first_party` notice omits `permission`, or `permission` is missing from `permissions.danil_scopes` |
+| `notification_subject_reserved` | A non-`first_party` notice uses `subject.type: "conversation"` |
+| `notification_name_source_invalid` | `subject.name_from` is not an own `read` tool whose `axes.actor` includes `person` |
+| `notification_text_invalid`, `notification_link_forbidden` | A text is empty, has hidden or direction-control characters, or contains a link |
+| `notification_variable_forbidden`, `notification_variable_unused` | A text uses a variable that is not allowed there, or a declared variable appears in no text |
 | `axes_invalid_object`, `runs_in_forbidden_in_manifest`, `effect_invalid`, `purpose_invalid_format`, `purpose_prefix_mismatch`, `effect_class_mismatch`, `actor_invalid`, `data_invalid`, `data_at_invalid`, `governance_invalid`, `governance_below_minimum`, `cost_invalid`, `primitive_invalid`, `primitive_reserved_first_party`, `axes_unknown_key`, `runtime_unknown` | Base Danil axes validation errors (`base-danil-v1`) |

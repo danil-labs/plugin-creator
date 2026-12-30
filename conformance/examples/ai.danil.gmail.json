@@ -27,6 +27,27 @@
         "openid",
         "email",
         "https://www.googleapis.com/auth/gmail.send"
+      ],
+      "permissions": [
+        {
+          "scopes": [
+            "https://www.googleapis.com/auth/gmail.send"
+          ],
+          "label": {
+            "es": "Enviar correos en tu nombre. No puede leer tu bandeja",
+            "en": "Send email on your behalf. It can't read your inbox"
+          }
+        },
+        {
+          "scopes": [
+            "openid",
+            "email"
+          ],
+          "label": {
+            "es": "Saber qué cuenta de Google conectaste",
+            "en": "Know which Google account you connected"
+          }
+        }
       ]
     }
   ],

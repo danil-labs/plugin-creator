@@ -77,6 +77,32 @@
       }
     },
     {
+      "name": "deal_get",
+      "server": "crm_api",
+      "class": "read",
+      "idempotent": true,
+      "operation": "GET /deals/{deal_id}",
+      "axes": {
+        "actor": ["person", "task_agent"],
+        "effect": "read",
+        "data": ["org"],
+        "data_at": "third_party",
+        "governance": "free",
+        "cost": "none",
+        "primitive": "none",
+        "purpose": "example.vendor.crm-studio:deal_get"
+      },
+      "description": "Read one CRM deal, including its display name.",
+      "input_schema": {
+        "type": "object",
+        "required": ["deal_id"],
+        "properties": {
+          "deal_id": { "type": "string", "minLength": 1 }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "deal_stage_update",
       "server": "crm_api",
       "class": "write",
@@ -146,7 +172,7 @@
         "entry": "https://ui.crm-studio.example/pipeline",
         "auth_mode": "bridge",
         "rail_slot": "crm-studio",
-        "tools": ["deals_search", "deal_stage_update"]
+        "tools": ["deals_search", "deal_get", "deal_stage_update"]
       }
     ],
     "chat": [
@@ -158,6 +184,54 @@
       }
     ]
   },
+  "events": [
+    {
+      "type": "ai.danil.extensions.crm-studio.deal_approval.changed.v1",
+      "description": "A deal discount starts or stops waiting for a person's approval. Carries `state` and `reason_code`, never names or free text."
+    }
+  ],
+  "notifications": [
+    {
+      "key": "deal_needs_approval",
+      "opens_on": {
+        "event": "ai.danil.extensions.crm-studio.deal_approval.changed.v1",
+        "when": { "field": "state", "in": ["pending"] }
+      },
+      "closes_on": [{ "event": "ai.danil.extensions.crm-studio.deal_approval.changed.v1" }],
+      "subject": {
+        "type": "object",
+        "fallback": { "es": "Una oportunidad", "en": "A deal" },
+        "name_from": { "tool": "deal_get", "argument": "deal_id", "path": "name" }
+      },
+      "title": {
+        "es": "{subject.name} espera tu aprobación",
+        "en": "{subject.name} is waiting for your approval"
+      },
+      "body": { "es": "{var.reason}", "en": "{var.reason}" },
+      "variables": {
+        "reason": {
+          "field": "reason_code",
+          "labels": {
+            "discount_over_limit": {
+              "es": "El descuento supera el límite",
+              "en": "The discount is over the limit"
+            },
+            "special_terms": {
+              "es": "Pide condiciones especiales",
+              "en": "It asks for special terms"
+            }
+          }
+        }
+      },
+      "icon": "badge-check",
+      "screen": "pipeline",
+      "permission": "crm-studio:read",
+      "sound": true,
+      "group": {
+        "title": { "es": "Esperan tu aprobación", "en": "Waiting for your approval" }
+      }
+    }
+  ],
   "permissions": {
     "hosts": ["api.crm-studio.example", "ui.crm-studio.example"],
     "danil_scopes": ["crm-studio:read", "crm-studio:write"],

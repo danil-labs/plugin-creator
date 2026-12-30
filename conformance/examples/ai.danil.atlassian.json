@@ -1,0 +1,162 @@
+{
+  "manifest_version": 1,
+  "id": "ai.danil.atlassian",
+  "slug": "atlassian",
+  "version": "1.0.0",
+  "publisher": { "id": "danil", "tier": "first_party" },
+  "scope": "vertical",
+  "install_scope": "organization",
+  "removable": true,
+  "default_installed": false,
+  "plan_minimum": "pro",
+  "display": {
+    "name": {
+      "es": "Atlassian: Jira, Confluence y Bitbucket",
+      "en": "Atlassian: Jira, Confluence & Bitbucket"
+    },
+    "summary": {
+      "es": "Conecta Jira, Confluence y Bitbucket con un solo inicio de sesión sobre el servidor MCP oficial de Atlassian (el administrador de Atlassian debe autorizar https://edge.danil.ai/** una vez en su organización).",
+      "en": "Connect Jira, Confluence, and Bitbucket with a single sign-in via Atlassian's official MCP server (an Atlassian org admin must allow https://edge.danil.ai/** once)."
+    },
+    "icon": "layers"
+  },
+  "base": { "axes_version": 1 },
+  "auth": [
+    {
+      "id": "atlassian_mcp",
+      "kind": "mcp_oauth",
+      "scopes": [
+        "offline_access",
+        "read:me",
+        "read:jira:agent-interface",
+        "write:jira:agent-interface",
+        "search:jira:agent-interface",
+        "delete:jira:agent-interface",
+        "read:confluence:agent-interface",
+        "write:confluence:agent-interface",
+        "search:confluence:agent-interface",
+        "read:bitbucket:agent-interface",
+        "write:bitbucket:agent-interface",
+        "search:rovo:agent-interface",
+        "search:code:agent-interface"
+      ],
+      "permissions": [
+        {
+          "scopes": [
+            "read:jira:agent-interface",
+            "write:jira:agent-interface",
+            "search:jira:agent-interface",
+            "delete:jira:agent-interface"
+          ],
+          "label": {
+            "es": "Buscar, ver, crear, cambiar y borrar en Jira",
+            "en": "Search, see, create, change and delete in Jira"
+          }
+        },
+        {
+          "scopes": [
+            "read:confluence:agent-interface",
+            "write:confluence:agent-interface",
+            "search:confluence:agent-interface"
+          ],
+          "label": {
+            "es": "Buscar, leer y escribir páginas de Confluence",
+            "en": "Search, read and write Confluence pages"
+          }
+        },
+        {
+          "scopes": [
+            "read:bitbucket:agent-interface",
+            "write:bitbucket:agent-interface",
+            "search:code:agent-interface"
+          ],
+          "label": {
+            "es": "Ver, buscar y cambiar código en Bitbucket",
+            "en": "See, search and change code in Bitbucket"
+          }
+        },
+        {
+          "scopes": [
+            "search:rovo:agent-interface"
+          ],
+          "label": {
+            "es": "Buscar en todo Atlassian",
+            "en": "Search across Atlassian"
+          }
+        },
+        {
+          "scopes": [
+            "read:me"
+          ],
+          "label": {
+            "es": "Saber qué cuenta de Atlassian conectaste",
+            "en": "Know which Atlassian account you connected"
+          }
+        },
+        {
+          "scopes": [
+            "offline_access"
+          ],
+          "label": {
+            "es": "Seguir conectado sin pedirte entrar cada vez",
+            "en": "Stay connected without asking you to sign in every time"
+          }
+        }
+      ]
+    }
+  ],
+  "servers": [
+    {
+      "id": "atlassian_mcp_server",
+      "runtime": "remote_mcp",
+      "auth": "atlassian_mcp",
+      "remote_url": "https://mcp.atlassian.com/v2/mcp",
+      "destructive_tools": [
+        { "name": "deleteJiraIssue", "action": "delete_jira_issue" },
+        { "name": "deleteJiraComment", "action": "delete_jira_comment" },
+        { "name": "deleteJiraIssueAttachment", "action": "delete_jira_attachment" },
+        { "name": "archiveConfluenceContent", "action": "archive_confluence_content" },
+        { "name": "removeConfluenceContentPermissions", "action": "remove_confluence_permissions" }
+      ]
+    }
+  ],
+  "tools": [],
+  "connections": [
+    {
+      "id": "atlassian_account",
+      "kind": "oauth_account",
+      "title": {
+        "es": "Cuenta de Atlassian",
+        "en": "Atlassian account"
+      },
+      "auth": "atlassian_mcp",
+      "prerequisite": {
+        "summary": {
+          "es": "El administrador de Atlassian debe permitir Danil una vez",
+          "en": "Your Atlassian administrator must allow Danil once"
+        },
+        "copy_value": "https://edge.danil.ai/**",
+        "guide_url": {
+          "es": "https://danil.ai/es/doc/atlassian/",
+          "en": "https://danil.ai/doc/atlassian/"
+        }
+      }
+    }
+  ],
+  "agent_connector": {
+    "tools": []
+  },
+  "ui": {
+    "rail": [],
+    "screens": [],
+    "viewers": [],
+    "chat": [],
+    "menus": []
+  },
+  "permissions": {
+    "hosts": ["mcp.atlassian.com"],
+    "danil_scopes": [],
+    "data": ["org"],
+    "effects": ["read", "write", "destructive"]
+  }
+}
