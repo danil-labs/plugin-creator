@@ -10,6 +10,7 @@ All notable changes to `danil-labs/plugin-creator` are documented in this file.
 - Guide section 2.6 and an example notice in the `full-ui` template, without `permission`: a plugin's own scopes are not granted to people today.
 - `event_type_reserved` in the diagnostic codes of `SPEC.md`.
 - `ai.danil.atlassian` and `ai.danil.notion` in the mirrored conformance examples.
+- `limitations[]` (`limitation_*` diagnostic codes) and `http_template.body_encoding` (`json` | `form_urlencoded`, `http_template_body_encoding_*` diagnostic codes) in the mirrored `extension-manifest-v1` contract, `SPEC.md`, and `GUIDE.md`. Additive: existing manifests stay valid.
 
 ## [1.0.0] — 2026-12-15
 

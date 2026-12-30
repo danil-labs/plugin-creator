@@ -28,7 +28,7 @@ Required top-level fields:
 | `base` | `{ axes_version: 1 }` | Base Danil axes contract version |
 | `auth` | Non-empty array of `authMethod` | **Auth face** (at least one entry: `danil`, `oauth2`, `secret`, `platform_account` (`first_party` only, with `provider` + safe `account_header`, no `slots`, forbidden in `cli[]`), or `none`) |
 | `servers` | Array of `serverSpec` | Execution endpoints/runtimes (`servers[].auth` accepts a single `auth[].id` or a non-empty unique array of alternative `auth[].id` values; `runtime: "remote_mcp"` servers may declare optional `payment_tools: [{ name, action }]` to classify money-moving remote tools as `payment` + `approval` in live mode) |
-| `tools` | Array of `toolSpec` | Tool definitions projected to MCP, channel mini-MCP, CLI, and UI (`worker`/`service` tools may declare optional sorted, unique `context_bindings` from `context-paths.v1.json`, never in `input_schema`; `http_template` supports mutually exclusive fixed-template mode or, for `first_party`/`verified`, host-scoped generic API mode with `allowed_methods`, `path_prefix`, and optional `derive_class_from_method` + `payment_routes`) |
+| `tools` | Array of `toolSpec` | Tool definitions projected to MCP, channel mini-MCP, CLI, and UI (`worker`/`service` tools may declare optional sorted, unique `context_bindings` from `context-paths.v1.json`, never in `input_schema`; `http_template` supports mutually exclusive fixed-template mode or, for `first_party`/`verified`, host-scoped generic API mode with `allowed_methods`, `path_prefix`, and optional `derive_class_from_method` + `payment_routes`; both `http_template` modes accept optional `body_encoding: "json" \| "form_urlencoded"`, forbidden on `GET`-only tools) |
 | `agent_connector` | `{ tools[], descriptions?, constraints? }` | **Channel face**: mini-MCP subset for channel agents |
 | `ui` | `{ screens[], chat[] }` | **UI face**: Level 1 iframe screens and Level 2 `ui://` chat components |
 | `permissions` | `{ hosts[], danil_scopes[], data[], effects[] }` | Maximum permission ceiling requested by the plugin |
@@ -49,6 +49,7 @@ Optional top-level fields:
 | `connections` | Array of `{ id, kind, title, auth?, providers? }` | **Connections face** (optional): accounts, channels, or sites admins can connect |
 | `events` | Array of `{ type, description? }` | Versioned facts the plugin emits: `ai.danil.extensions.<slug>.*.v<n>`. `first_party` plugins may also list facts from a Danil core service |
 | `notifications` | Array of `notificationSpec` (≤ 20) | Notices the plugin can put in the Danil notification center: which event opens each one, which events close it, bilingual text with closed variables, icon, `ui.screens[].id` to open, read permission, sound and grouping |
+| `limitations` | Array of `limitationSpec` (≤ 16) | Optional, additive list of explicit capabilities the plugin cannot perform, shown on the plugin card: unique `id`, `reason: "provider" \| "decision"`, plain-text `summary` and `why` (`{ es, en? }`, ≤ 240 chars, `en` required for `first_party`/`verified`), and optional public HTTPS `doc_url` |
 | `billing` | `{ meters[] }` | Usage meters (`{ id, unit }`); `unit` **MUST NOT** be `conversation` / `conversación` |
 | `integrity` | `{ bundle_sha256, signatures[] }` | Bundle SHA-256 and detached ES256 JWS signatures (`publisher`, `danil-registry`) |
 
@@ -147,6 +148,8 @@ The validator emits stable machine-readable error codes identical to `danil-cont
 | `http_template_delete_requires_destructive_approval` | Generic `http_template` allows `DELETE` (without `payment_routes`) without `class: "destructive"`, `axes.effect: "destructive"`, and `axes.governance: "approval"` |
 | `http_template_denied_path_prefix_invalid` | `http_template.denied_path_prefixes` contains an invalid prefix |
 | `http_template_denied_path_pattern_invalid` | `http_template.denied_path_patterns` contains an invalid or unsafe RegExp pattern |
+| `http_template_body_encoding_invalid` | `http_template.body_encoding` is outside `{json, form_urlencoded}` |
+| `http_template_body_encoding_method_invalid` | `http_template.body_encoding: "form_urlencoded"` declared on a `GET`-only tool |
 | `tool_context_bindings_invalid` | `tools[].context_bindings` is not an array of string paths |
 | `tool_context_bindings_runtime_forbidden` | `tools[].context_bindings` declared on a server runtime other than `worker` or `service` |
 | `tool_context_bindings_not_unique` | `tools[].context_bindings` contains duplicate paths |
@@ -174,4 +177,9 @@ The validator emits stable machine-readable error codes identical to `danil-cont
 | `notification_name_source_invalid` | `subject.name_from` is not an own `read` tool whose `axes.actor` includes `person` |
 | `notification_text_invalid`, `notification_link_forbidden` | A text is empty, has hidden or direction-control characters, or contains a link |
 | `notification_variable_forbidden`, `notification_variable_unused` | A text uses a variable that is not allowed there, or a declared variable appears in no text |
+| `limitation_invalid`, `limitation_too_many` | `limitations` is not an array, has > 16 entries, contains a non-object, or declares an unknown key inside an entry |
+| `limitation_id_invalid`, `limitation_duplicate_id` | `limitations[].id` fails `^[a-z][a-z0-9_-]{0,63}$` or repeats another entry's `id` |
+| `limitation_reason_invalid` | `limitations[].reason` is not `"provider"` or `"decision"` |
+| `limitation_text_invalid`, `limitation_link_forbidden` | `limitations[].summary` or `why` is missing a required locale (`es` always, `en` for `first_party`/`verified`), exceeds 240 chars, contains hidden/control/newline chars, or embeds a link |
+| `limitation_doc_url_invalid` | `limitations[].doc_url` is not a clean public HTTPS URL (no whitespace, control chars, userinfo, non-standard port, query, or fragment) |
 | `axes_invalid_object`, `runs_in_forbidden_in_manifest`, `effect_invalid`, `purpose_invalid_format`, `purpose_prefix_mismatch`, `effect_class_mismatch`, `actor_invalid`, `data_invalid`, `data_at_invalid`, `governance_invalid`, `governance_below_minimum`, `cost_invalid`, `primitive_invalid`, `primitive_reserved_first_party`, `axes_unknown_key`, `runtime_unknown` | Base Danil axes validation errors (`base-danil-v1`) |

@@ -116,6 +116,15 @@ Declare a notice only when **a person has to do something**. News, tips, promoti
 - **You can only speak for yourself.** A plugin listens to its own events (`ai.danil.extensions.<slug>.*`), only in organizations where it is installed, and within a limit per plugin and organization. Danil shows your plugin's name next to each notice.
 - **Uninstalling cleans up.** Open notices close and their preferences disappear.
 
+### 2.7 Plugin limitations (`limitations[]`) and `http_template.body_encoding`
+
+- **`limitations[]` (optional, additive):** declare up to 16 plain-language limits shown on the plugin's Settings card so users know what the plugin cannot do before installing:
+  - `id`: unique slug (`^[a-z][a-z0-9_-]{0,63}$`).
+  - `reason`: `"provider"` (upstream service restriction) or `"decision"` (explicit scope or safety decision).
+  - `summary` and `why`: plain text (`{ es, en? }`, ≤ 240 characters, no line breaks, hidden characters, or embedded links; `en` is required for `first_party` and `verified`).
+  - `doc_url` (optional): clean public `https://` URL pointing to documentation that explains that exact limit (omit when no such page exists).
+- **`http_template.body_encoding` (optional, additive):** defaults to `"json"`. Set `"form_urlencoded"` on `POST`/`PUT`/`PATCH`/`DELETE` tools (forbidden on `GET`-only tools) when the upstream API expects `application/x-www-form-urlencoded` UTF-8 bodies with bracket notation (`a[b]=v`, `a[0]=v`).
+
 ---
 
 ## 3. Base Danil axes (`axes_version: 1`)
