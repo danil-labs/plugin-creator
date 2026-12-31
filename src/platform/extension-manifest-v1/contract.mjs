@@ -482,21 +482,105 @@ function validateSafeRegex(pattern, label, errors, { invalidCode, unsafeCode, re
   }
 }
 
-function isOpenWildcardAllowPattern(pattern) {
-  if (typeof pattern !== "string") return true;
-  const trimmed = pattern.trim();
-  if (trimmed.length === 0) return true;
-  if (trimmed.includes("/**")) return true;
-  const stripped = trimmed.replace(/^\^/, "").replace(/\$$/, "");
-  if (stripped === "/" || stripped === "/*" || stripped === ".*" || stripped === ".+" || stripped === "/.*" || stripped === "/.+") {
-    return true;
+const CLI_PATH_TEMPLATE_LITERAL_RE = /^[A-Za-z0-9._-]+$/;
+const CLI_PATH_TEMPLATE_PARAM_RE = /^\{[a-z][a-z0-9_]{0,31}\}$/;
+
+/**
+ * Valida una plantilla de ruta por segmentos de `cli[].broker.approval_policy` (sin expresiones regulares).
+ *
+ * Gramática normativa (compartida por Hub y motor):
+ * - ASCII no vacío de 1..256 caracteres que empieza con `/`, sin `/` final, sin `//`, sin espacios ni controles.
+ * - Cada segmento entre `/` debe ser:
+ *   - literal (`[A-Za-z0-9._-]+`, nunca `.` ni `..`);
+ *   - parámetro (`{nombre}` con `[a-z][a-z0-9_]{0,31}`, coincide con exactamente un segmento no vacío);
+ *   - comodín final `**` (solo permitido como último segmento, con al menos un segmento previo, y
+ *     prohibido cuando `allowTrailingWildcard` es `false`, p. ej. en `allow_writes`).
+ */
+export function validateCliPathTemplate(pattern, { allowTrailingWildcard = false } = {}) {
+  if (
+    typeof pattern !== "string" ||
+    pattern.length === 0 ||
+    pattern.length > 256 ||
+    !pattern.startsWith("/") ||
+    pattern.length === 1 ||
+    pattern.endsWith("/") ||
+    pattern.includes("//") ||
+    /[\x00-\x20\x7f?#\\%^$()[\]|+]/.test(pattern)
+  ) {
+    return { ok: false, reason: "invalid_syntax" };
   }
-  // Exigir al menos un segmento literal de ruta de >= 2 caracteres alfanuméricos.
-  const withoutRegexTokens = stripped
-    .replace(/\[[^\]]*\]/g, "")
-    .replace(/\([^)]*\)/g, "")
-    .replace(/[\\.*+?^${}|]/g, "");
-  return !/[a-zA-Z0-9]{2,}/.test(withoutRegexTokens);
+  const segments = pattern.slice(1).split("/");
+  if (segments.length === 0 || segments.length > 32) {
+    return { ok: false, reason: "invalid_segments" };
+  }
+  for (let i = 0; i < segments.length; i += 1) {
+    const seg = segments[i];
+    if (seg === "**") {
+      if (!allowTrailingWildcard) {
+        return { ok: false, reason: "wildcard_not_allowed" };
+      }
+      if (i !== segments.length - 1 || i === 0) {
+        return { ok: false, reason: "wildcard_position" };
+      }
+      continue;
+    }
+    if (seg === "." || seg === "..") {
+      return { ok: false, reason: "dot_segment" };
+    }
+    if (CLI_PATH_TEMPLATE_PARAM_RE.test(seg)) {
+      continue;
+    }
+    if (CLI_PATH_TEMPLATE_LITERAL_RE.test(seg)) {
+      continue;
+    }
+    return { ok: false, reason: "invalid_segment" };
+  }
+  return { ok: true, segments };
+}
+
+/**
+ * Evalúa si una ruta REST ya normalizada (`normalizedPath`) coincide con una plantilla de ruta por segmentos.
+ * `/**` al final coincide con 0 o más segmentos restantes.
+ */
+export function matchCliPathTemplate(template, normalizedPath) {
+  const parsed = validateCliPathTemplate(template, { allowTrailingWildcard: true });
+  if (!parsed.ok) return false;
+  if (
+    typeof normalizedPath !== "string" ||
+    !normalizedPath.startsWith("/") ||
+    normalizedPath.includes("//") ||
+    /[\x00-\x20\x7f?#\\]/.test(normalizedPath)
+  ) {
+    return false;
+  }
+  const pathSegs = normalizedPath === "/" ? [] : normalizedPath.slice(1).split("/");
+  if (pathSegs.some((s) => s.length === 0)) return false;
+  const tplSegs = parsed.segments;
+  const hasWildcard = tplSegs[tplSegs.length - 1] === "**";
+  const prefixLen = hasWildcard ? tplSegs.length - 1 : tplSegs.length;
+  if (hasWildcard) {
+    if (pathSegs.length < prefixLen) return false;
+  } else if (pathSegs.length !== prefixLen) {
+    return false;
+  }
+  for (let i = 0; i < prefixLen; i += 1) {
+    const t = tplSegs[i];
+    if (t.startsWith("{") && t.endsWith("}")) {
+      if (pathSegs[i].length === 0) return false;
+    } else if (pathSegs[i] !== t) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function isOpenWildcardAllowPattern(pattern) {
+  const parsed = validateCliPathTemplate(pattern, { allowTrailingWildcard: false });
+  if (!parsed.ok) return true;
+  // Exigir al menos un segmento literal con >= 2 caracteres alfanuméricos (evita `/{a}/{b}`).
+  return !parsed.segments.some(
+    (seg) => !seg.startsWith("{") && seg !== "**" && /[A-Za-z0-9]{2,}/.test(seg),
+  );
 }
 
 function containsReservedPrivateToken(raw) {
@@ -506,6 +590,13 @@ function containsReservedPrivateToken(raw) {
     if (lower.includes(tok)) return tok;
   }
   return null;
+}
+
+function collectRulePathPatterns(rule) {
+  const out = [];
+  if (rule.path_pattern !== undefined) out.push(rule.path_pattern);
+  if (Array.isArray(rule.path_patterns)) out.push(...rule.path_patterns);
+  return out;
 }
 
 function validateCliApprovalPolicy(policy, cliId, tier, errors) {
@@ -526,9 +617,13 @@ function validateCliApprovalPolicy(policy, cliId, tier, errors) {
   for (const rule of policy.allow_writes ?? []) {
     if (!rule || typeof rule !== "object") continue;
     if (rule.path_pattern !== undefined) {
-      validateBrokerRegex(rule.path_pattern, `cli '${cliId}' approval_policy.allow_writes.path_pattern`, errors, {
-        requireAnchors: true,
-      });
+      const check = validateCliPathTemplate(rule.path_pattern, { allowTrailingWildcard: false });
+      if (!check.ok) {
+        errors.push({
+          code: "cli_path_template_invalid",
+          detail: `cli '${cliId}' approval_policy.allow_writes.path_pattern debe ser una plantilla de ruta por segmentos sin comodines ni regex ('${rule.path_pattern}'): ${check.reason}`,
+        });
+      }
     }
     if (isPrivate) {
       if (rule.method === "DELETE") {
@@ -540,7 +635,7 @@ function validateCliApprovalPolicy(policy, cliId, tier, errors) {
       if (rule.channel === "rest" && isOpenWildcardAllowPattern(rule.path_pattern)) {
         errors.push({
           code: "cli_approval_policy_private_wildcard_allow",
-          detail: `cli '${cliId}' (plugin privado): allow_writes no admite patrones comodín abiertos ('${rule.path_pattern ?? ""}')`,
+          detail: `cli '${cliId}' (plugin privado): allow_writes no admite plantillas sin segmento literal o con comodín ('${rule.path_pattern ?? ""}')`,
         });
       }
       const reservedPath = containsReservedPrivateToken(rule.path_pattern);
@@ -555,10 +650,14 @@ function validateCliApprovalPolicy(policy, cliId, tier, errors) {
   }
   for (const rule of policy.require_approval ?? []) {
     if (!rule || typeof rule !== "object") continue;
-    if (rule.path_pattern !== undefined) {
-      validateBrokerRegex(rule.path_pattern, `cli '${cliId}' approval_policy.require_approval.path_pattern`, errors, {
-        requireAnchors: true,
-      });
+    for (const pat of collectRulePathPatterns(rule)) {
+      const check = validateCliPathTemplate(pat, { allowTrailingWildcard: true });
+      if (!check.ok) {
+        errors.push({
+          code: "cli_path_template_invalid",
+          detail: `cli '${cliId}' approval_policy.require_approval '${rule.action_id}' plantilla de ruta inválida ('${pat}'): ${check.reason}`,
+        });
+      }
     }
     if (isPrivate && rule.bind_body_hash === false) {
       errors.push({
@@ -569,10 +668,14 @@ function validateCliApprovalPolicy(policy, cliId, tier, errors) {
   }
   for (const rule of policy.manual_only ?? []) {
     if (!rule || typeof rule !== "object") continue;
-    if (rule.path_pattern !== undefined) {
-      validateBrokerRegex(rule.path_pattern, `cli '${cliId}' approval_policy.manual_only.path_pattern`, errors, {
-        requireAnchors: true,
-      });
+    for (const pat of collectRulePathPatterns(rule)) {
+      const check = validateCliPathTemplate(pat, { allowTrailingWildcard: true });
+      if (!check.ok) {
+        errors.push({
+          code: "cli_path_template_invalid",
+          detail: `cli '${cliId}' approval_policy.manual_only '${rule.code}' plantilla de ruta inválida ('${pat}'): ${check.reason}`,
+        });
+      }
     }
   }
 }

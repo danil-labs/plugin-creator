@@ -115,10 +115,11 @@ The validator emits stable machine-readable error codes identical to `danil-cont
 | `cli_base_url_conflict` | `cli[].broker` declares both `base_url_env` and `base_url_flag` |
 | `cli_base_url_required` | `cli[].broker` omits both `base_url_env` and `base_url_flag` |
 | `cli_base_url_flag_invalid` | `cli[].broker.base_url_flag` does not match `^--[a-z][a-z0-9_-]{0,61}$` |
+| `cli_path_template_invalid` | `cli[].broker.approval_policy` route rule uses regex syntax or an invalid segment path template (only literal segments, `{param}` segments, and trailing `/**` in `require_approval`/`manual_only` are allowed) |
 | `cli_approval_policy_invalid` | `cli[].broker.approval_policy` is not an object or contains invalid rule definitions (`detail_fields`, `action_id`, localized texts) |
 | `cli_approval_policy_default_write_invalid` | `cli[].broker.approval_policy.default_write` is not `"require_approval"` (fail-closed default is mandatory) |
 | `cli_approval_policy_private_delete_allow` | `tier: "organization"` declares `DELETE` inside `approval_policy.allow_writes` |
-| `cli_approval_policy_private_wildcard_allow` | `tier: "organization"` declares an open wildcard (`^/.*$`, `^/.+$`, `**`) inside `approval_policy.allow_writes` |
+| `cli_approval_policy_private_wildcard_allow` | `tier: "organization"` declares a template without a literal segment or with a wildcard (`/{a}`, `/**`) inside `approval_policy.allow_writes` |
 | `cli_approval_policy_private_reserved_allow` | `tier: "organization"` places a reserved sensitive resource (`secrets`, `keys`, `tokens`, `permissions`, `collaborators`, `members`, `roles`, `hooks`, `webhooks`, `billing`, `transfer`, `visibility`, `protection`, `rulesets`, `workflows`) in `approval_policy.allow_writes` |
 | `cli_approval_policy_private_unbind_body_hash` | `tier: "organization"` sets `bind_body_hash: false` on a `require_approval` rule |
 | `connection_auth_unknown` | `connections[].auth` references an unknown `auth[].id` |
