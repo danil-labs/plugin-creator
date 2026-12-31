@@ -1527,6 +1527,348 @@
       },
       "additionalProperties": false
     },
+    "approvalLocalizedText240": {
+      "type": "object",
+      "description": "Texto localizado plano (es/en, máximo 240 caracteres, sin saltos de línea ni controles) para explicaciones de efecto en tarjetas de aprobación CLI.",
+      "required": [
+        "es"
+      ],
+      "properties": {
+        "es": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240,
+          "pattern": "^[^\\r\\n\\u0000-\\u001f\\u007f]+$"
+        },
+        "en": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240,
+          "pattern": "^[^\\r\\n\\u0000-\\u001f\\u007f]+$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "cliApprovalDetailField": {
+      "type": "object",
+      "description": "Etiqueta humana declarada por el plugin para la sección «Ver detalle» de la tarjeta de aprobación (oculta hashes técnicos, key_id y method/path).",
+      "required": [
+        "label",
+        "source"
+      ],
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/approvalLocalizedText"
+        },
+        "source": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        "code": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "cliApprovalPathTemplate": {
+      "type": "string",
+      "description": "Plantilla de ruta por segmentos sin expresiones regulares (p. ej. '/repos/{owner}/{repo}/actions/secrets/{name}'). Segmentos permitidos: literales [A-Za-z0-9._-]+, parámetros '{nombre}' y comodín '**' únicamente al final (solo en require_approval/manual_only).",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "cliApprovalAllowWriteRule": {
+      "type": "object",
+      "description": "Regla declarativa de escritura de trabajo diario permitida sin tarjeta de aprobación.",
+      "required": [
+        "channel"
+      ],
+      "properties": {
+        "channel": {
+          "type": "string",
+          "enum": [
+            "rest",
+            "graphql",
+            "git"
+          ]
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+          ]
+        },
+        "path_pattern": {
+          "$ref": "#/$defs/cliApprovalPathTemplate"
+        },
+        "mutation_name": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "allowed_body_keys": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+          }
+        },
+        "denied_body_keys": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+          }
+        },
+        "require_body_keys": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "channel": {
+            "const": "rest"
+          }
+        },
+        "required": [
+          "channel"
+        ]
+      },
+      "then": {
+        "required": [
+          "method",
+          "path_pattern"
+        ]
+      },
+      "else": {
+        "if": {
+          "properties": {
+            "channel": {
+              "const": "graphql"
+            }
+          },
+          "required": [
+            "channel"
+          ]
+        },
+        "then": {
+          "required": [
+            "mutation_name"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "cliApprovalRequireRule": {
+      "type": "object",
+      "description": "Regla declarativa de acción sensible que requiere tarjeta de aprobación humana armada en el Hub.",
+      "required": [
+        "action_id",
+        "channel",
+        "kind",
+        "title",
+        "effect"
+      ],
+      "properties": {
+        "action_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,63}$"
+        },
+        "channel": {
+          "type": "string",
+          "enum": [
+            "rest",
+            "graphql",
+            "git"
+          ]
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "*"
+          ]
+        },
+        "path_pattern": {
+          "$ref": "#/$defs/cliApprovalPathTemplate"
+        },
+        "path_patterns": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/cliApprovalPathTemplate"
+          }
+        },
+        "mutation_name": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "git_condition": {
+          "type": "string",
+          "enum": [
+            "workflow_change",
+            "force_push_default_branch",
+            "delete_default_branch",
+            "delete_tag",
+            "force_update_tag",
+            "inspection_limit_exceeded"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "change",
+            "delete"
+          ]
+        },
+        "redact_fields": {
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[*]?[A-Za-z0-9_.-]{1,64}$"
+          }
+        },
+        "bind_body_hash": {
+          "type": "boolean"
+        },
+        "title": {
+          "$ref": "#/$defs/approvalLocalizedText"
+        },
+        "effect": {
+          "$ref": "#/$defs/approvalLocalizedText240"
+        },
+        "detail_fields": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/cliApprovalDetailField"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "cliApprovalManualOnlyRule": {
+      "type": "object",
+      "description": "Regla declarativa de acción solo manual (no emite tarjeta; devuelve explicación y enlace directo al proveedor).",
+      "required": [
+        "code",
+        "channel",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,63}$"
+        },
+        "channel": {
+          "type": "string",
+          "enum": [
+            "rest",
+            "graphql"
+          ]
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+          ]
+        },
+        "path_pattern": {
+          "$ref": "#/$defs/cliApprovalPathTemplate"
+        },
+        "path_patterns": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/cliApprovalPathTemplate"
+          }
+        },
+        "mutation_name": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "message": {
+          "$ref": "#/$defs/approvalLocalizedText240"
+        },
+        "url_template": {
+          "type": "string",
+          "pattern": "^https://[^\\s\\u0000-\\u001f]{4,504}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "cliApprovalPolicy": {
+      "type": "object",
+      "description": "Política declarativa de riesgo y tarjetas para brokers CLI/Git. El Hub la valida al registrar el plugin y la entrega sellada al motor; toda escritura no permitida exige aprobación.",
+      "required": [
+        "default_write"
+      ],
+      "properties": {
+        "default_write": {
+          "type": "string",
+          "const": "require_approval"
+        },
+        "protected_path_prefixes": {
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[^\\r\\n\\u0000-\\u001f\\u007f]+$"
+          }
+        },
+        "allow_writes": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/cliApprovalAllowWriteRule"
+          }
+        },
+        "require_approval": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/cliApprovalRequireRule"
+          }
+        },
+        "manual_only": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "$ref": "#/$defs/cliApprovalManualOnlyRule"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "toolApproval": {
       "type": "object",
       "description": "Bloque declarativo v1 de aprobación para herramientas de peligro (class=destructive|payment o axes.governance=approval). Obligatorio en herramientas de peligro de publisher.tier=first_party|verified; prohibido en herramientas que no son de peligro.",
@@ -1537,11 +1879,12 @@
       "properties": {
         "kind": {
           "type": "string",
-          "description": "Tipo de peligro declarado. En v1 los manifiestos solo emiten delete, send o money; install_plugin queda reservado en el enum y no se emite en v1 (las propuestas siguen por /v1/extensions/proposals). Los clientes tratan cualquier kind desconocido con el resumen genérico.",
+          "description": "Tipo de peligro declarado. En v1 los manifiestos emiten delete, send, money o change; install_plugin queda reservado en el enum y no se emite en v1 (las propuestas siguen por /v1/extensions/proposals). Los clientes tratan cualquier kind desconocido con el resumen genérico.",
           "enum": [
             "delete",
             "send",
             "money",
+            "change",
             "install_plugin"
           ]
         },
@@ -2116,6 +2459,9 @@
             "additionalProperties": false
           }
         },
+        "approval_policy": {
+          "$ref": "#/$defs/cliApprovalPolicy"
+        },
         "max_body_bytes": {
           "type": "integer",
           "minimum": 1024,
@@ -2233,6 +2579,9 @@
             },
             "additionalProperties": false
           }
+        },
+        "approval_policy": {
+          "$ref": "#/$defs/cliApprovalPolicy"
         },
         "max_body_bytes": {
           "type": "integer",

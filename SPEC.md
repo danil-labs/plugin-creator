@@ -43,7 +43,7 @@ Optional top-level fields:
 | `plan_minimum` | `free \| pro \| team \| enterprise` | First-party plugins other than `ai.danil.core` **MUST NOT** declare `free` |
 | `license` | `{ spdx, source_url }` | Optional SPDX license identifier and HTTPS source URL for distributed user-space binaries |
 | `skills` | Array of `{ path, title? }` | Agent Skills Markdown files bundled with the plugin |
-| `cli` | Array of `cliFace` (`first_party` / `verified` only) | Generic local CLI face: pinned `npm` or SHA-256 `artifact` binaries with a local HTTP broker (`auth.kind` ∈ `{oauth2, secret}`, requiring mutually exclusive `broker.base_url_env` or `broker.base_url_flag`) or brokerless verified binaries (`auth.kind: "none"`) |
+| `cli` | Array of `cliFace` (`first_party` / `verified` only) | Generic local CLI face: pinned `npm` or SHA-256 `artifact` binaries with a local HTTP broker (`auth.kind` ∈ `{oauth2, secret}`, requiring mutually exclusive `broker.base_url_env`, `broker.base_url_flag`, or `broker.git_https: true`, plus optional declarative `broker.approval_policy`) or brokerless verified binaries (`auth.kind: "none"`) |
 | `clis` | Array of `{ name, artifact, hosts? }` | Legacy local CLI executables exposed to task agents with declared proxy hosts |
 | `artifacts` | Array of `{ id, version, targets }` | Content-addressed binary downloads (`https://` URL + 64-hex `sha256` per target triple) |
 | `connections` | Array of `{ id, kind, title, auth?, providers? }` | **Connections face** (optional): accounts, channels, or sites admins can connect |
@@ -115,6 +115,13 @@ The validator emits stable machine-readable error codes identical to `danil-cont
 | `cli_base_url_conflict` | `cli[].broker` declares both `base_url_env` and `base_url_flag` |
 | `cli_base_url_required` | `cli[].broker` omits both `base_url_env` and `base_url_flag` |
 | `cli_base_url_flag_invalid` | `cli[].broker.base_url_flag` does not match `^--[a-z][a-z0-9_-]{0,61}$` |
+| `cli_path_template_invalid` | `cli[].broker.approval_policy` route rule uses regex syntax or an invalid segment path template (only literal segments, `{param}` segments, and trailing `/**` in `require_approval`/`manual_only` are allowed) |
+| `cli_approval_policy_invalid` | `cli[].broker.approval_policy` is not an object or contains invalid rule definitions (`detail_fields`, `action_id`, localized texts) |
+| `cli_approval_policy_default_write_invalid` | `cli[].broker.approval_policy.default_write` is not `"require_approval"` (fail-closed default is mandatory) |
+| `cli_approval_policy_private_delete_allow` | `tier: "organization"` declares `DELETE` inside `approval_policy.allow_writes` |
+| `cli_approval_policy_private_wildcard_allow` | `tier: "organization"` declares a template without a literal segment or with a wildcard (`/{a}`, `/**`) inside `approval_policy.allow_writes` |
+| `cli_approval_policy_private_reserved_allow` | `tier: "organization"` places a reserved sensitive resource (`secrets`, `keys`, `tokens`, `permissions`, `collaborators`, `members`, `roles`, `hooks`, `webhooks`, `billing`, `transfer`, `visibility`, `protection`, `rulesets`, `workflows`) in `approval_policy.allow_writes` |
+| `cli_approval_policy_private_unbind_body_hash` | `tier: "organization"` sets `bind_body_hash: false` on a `require_approval` rule |
 | `connection_auth_unknown` | `connections[].auth` references an unknown `auth[].id` |
 | `server_id_duplicate` | Duplicate `servers[].id` |
 | `server_auth_unknown` | `servers[].auth` references an unknown `auth[].id` |

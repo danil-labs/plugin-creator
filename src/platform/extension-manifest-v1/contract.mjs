@@ -40,8 +40,26 @@ export const HTTP_TEMPLATE_ALLOWED_METHODS = Object.freeze([
 ]);
 const HTTP_TEMPLATE_ALLOWED_METHODS_SET = new Set(HTTP_TEMPLATE_ALLOWED_METHODS);
 
-export const APPROVAL_KINDS = Object.freeze(["delete", "send", "money", "install_plugin"]);
+export const APPROVAL_KINDS = Object.freeze(["delete", "send", "money", "change", "install_plugin"]);
 const APPROVAL_KINDS_SET = new Set(APPROVAL_KINDS);
+
+export const CLI_APPROVAL_PRIVATE_RESERVED_TOKENS = Object.freeze([
+  "secrets",
+  "keys",
+  "tokens",
+  "permissions",
+  "collaborators",
+  "members",
+  "roles",
+  "hooks",
+  "webhooks",
+  "billing",
+  "transfer",
+  "visibility",
+  "protection",
+  "rulesets",
+  "workflows",
+]);
 
 export const DELETE_VERBS = Object.freeze([
   "delete",
@@ -461,6 +479,226 @@ function validateSafeRegex(pattern, label, errors, { invalidCode, unsafeCode, re
       code: invalidCode,
       detail: `${label} no compila como RegExp válida: '${pattern}'`,
     });
+  }
+}
+
+const CLI_PATH_TEMPLATE_LITERAL_RE = /^[A-Za-z0-9._-]+$/;
+const CLI_PATH_TEMPLATE_PARAM_RE = /^\{[a-z][a-z0-9_]{0,31}\}$/;
+
+/**
+ * Valida una plantilla de ruta por segmentos de `cli[].broker.approval_policy` (sin expresiones regulares).
+ *
+ * Gramática normativa (compartida por Hub y motor):
+ * - ASCII no vacío de 1..256 caracteres que empieza con `/`, sin `/` final, sin `//`, sin espacios ni controles.
+ * - Cada segmento entre `/` debe ser:
+ *   - literal (`[A-Za-z0-9._-]+`, nunca `.` ni `..`);
+ *   - parámetro (`{nombre}` con `[a-z][a-z0-9_]{0,31}`, coincide con exactamente un segmento no vacío);
+ *   - comodín final `**` (solo permitido como último segmento, con al menos un segmento previo, y
+ *     prohibido cuando `allowTrailingWildcard` es `false`, p. ej. en `allow_writes`).
+ */
+export function validateCliPathTemplate(pattern, { allowTrailingWildcard = false } = {}) {
+  if (
+    typeof pattern !== "string" ||
+    pattern.length === 0 ||
+    pattern.length > 256 ||
+    !pattern.startsWith("/") ||
+    pattern.length === 1 ||
+    pattern.endsWith("/") ||
+    pattern.includes("//") ||
+    /[\x00-\x20\x7f?#\\%^$()[\]|+]/.test(pattern)
+  ) {
+    return { ok: false, reason: "invalid_syntax" };
+  }
+  const segments = pattern.slice(1).split("/");
+  if (segments.length === 0 || segments.length > 32) {
+    return { ok: false, reason: "invalid_segments" };
+  }
+  for (let i = 0; i < segments.length; i += 1) {
+    const seg = segments[i];
+    if (seg === "**") {
+      if (!allowTrailingWildcard) {
+        return { ok: false, reason: "wildcard_not_allowed" };
+      }
+      if (i !== segments.length - 1 || i === 0) {
+        return { ok: false, reason: "wildcard_position" };
+      }
+      continue;
+    }
+    if (seg === "." || seg === "..") {
+      return { ok: false, reason: "dot_segment" };
+    }
+    if (CLI_PATH_TEMPLATE_PARAM_RE.test(seg)) {
+      continue;
+    }
+    if (CLI_PATH_TEMPLATE_LITERAL_RE.test(seg)) {
+      continue;
+    }
+    return { ok: false, reason: "invalid_segment" };
+  }
+  return { ok: true, segments };
+}
+
+/**
+ * Evalúa si una ruta REST ya normalizada (`normalizedPath`) coincide con una plantilla de ruta por segmentos.
+ * `/**` al final coincide con 0 o más segmentos restantes.
+ */
+export function matchCliPathTemplate(template, normalizedPath) {
+  const parsed = validateCliPathTemplate(template, { allowTrailingWildcard: true });
+  if (!parsed.ok) return false;
+  if (
+    typeof normalizedPath !== "string" ||
+    !normalizedPath.startsWith("/") ||
+    normalizedPath.includes("//") ||
+    /[\x00-\x20\x7f?#\\]/.test(normalizedPath)
+  ) {
+    return false;
+  }
+  const pathSegs = normalizedPath === "/" ? [] : normalizedPath.slice(1).split("/");
+  if (pathSegs.some((s) => s.length === 0)) return false;
+  const tplSegs = parsed.segments;
+  const hasWildcard = tplSegs[tplSegs.length - 1] === "**";
+  const prefixLen = hasWildcard ? tplSegs.length - 1 : tplSegs.length;
+  if (hasWildcard) {
+    if (pathSegs.length < prefixLen) return false;
+  } else if (pathSegs.length !== prefixLen) {
+    return false;
+  }
+  for (let i = 0; i < prefixLen; i += 1) {
+    const t = tplSegs[i];
+    if (t.startsWith("{") && t.endsWith("}")) {
+      if (pathSegs[i].length === 0) return false;
+    } else if (pathSegs[i] !== t) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function isOpenWildcardAllowPattern(pattern) {
+  const parsed = validateCliPathTemplate(pattern, { allowTrailingWildcard: false });
+  if (!parsed.ok) return true;
+  // Exigir al menos un segmento literal con >= 2 caracteres alfanuméricos (evita `/{a}/{b}`).
+  return !parsed.segments.some(
+    (seg) => !seg.startsWith("{") && seg !== "**" && /[A-Za-z0-9]{2,}/.test(seg),
+  );
+}
+
+function containsReservedPrivateToken(raw) {
+  if (typeof raw !== "string") return null;
+  const lower = raw.toLowerCase();
+  for (const tok of CLI_APPROVAL_PRIVATE_RESERVED_TOKENS) {
+    if (lower.includes(tok)) return tok;
+  }
+  return null;
+}
+
+function collectRulePathPatterns(rule) {
+  const out = [];
+  if (rule.path_pattern !== undefined) out.push(rule.path_pattern);
+  if (Array.isArray(rule.path_patterns)) out.push(...rule.path_patterns);
+  return out;
+}
+
+function validateCliApprovalPolicy(policy, cliId, tier, errors) {
+  if (!policy || typeof policy !== "object" || Array.isArray(policy)) {
+    errors.push({
+      code: "cli_approval_policy_invalid",
+      detail: `cli '${cliId}' broker.approval_policy debe ser un objeto`,
+    });
+    return;
+  }
+  if (policy.default_write !== "require_approval") {
+    errors.push({
+      code: "cli_approval_policy_default_write_invalid",
+      detail: `cli '${cliId}' broker.approval_policy.default_write debe ser 'require_approval'`,
+    });
+  }
+  const isPrivate = tier === "organization";
+  for (const rule of policy.allow_writes ?? []) {
+    if (!rule || typeof rule !== "object") continue;
+    if (rule.channel === "rest") {
+      if (typeof rule.method !== "string" || !rule.method) {
+        errors.push({
+          code: "cli_approval_policy_allow_missing_method",
+          detail: `cli '${cliId}' approval_policy.allow_writes (channel='rest') exige un método HTTP explícito`,
+        });
+      }
+      if (typeof rule.path_pattern !== "string" || !rule.path_pattern) {
+        errors.push({
+          code: "cli_approval_policy_allow_missing_path",
+          detail: `cli '${cliId}' approval_policy.allow_writes (channel='rest') exige path_pattern explícito`,
+        });
+      }
+    }
+    if (rule.channel === "graphql") {
+      if (typeof rule.mutation_name !== "string" || !rule.mutation_name) {
+        errors.push({
+          code: "cli_approval_policy_allow_missing_mutation",
+          detail: `cli '${cliId}' approval_policy.allow_writes (channel='graphql') exige mutation_name explícito`,
+        });
+      }
+    }
+    if (rule.path_pattern !== undefined) {
+      const check = validateCliPathTemplate(rule.path_pattern, { allowTrailingWildcard: false });
+      if (!check.ok) {
+        errors.push({
+          code: "cli_path_template_invalid",
+          detail: `cli '${cliId}' approval_policy.allow_writes.path_pattern debe ser una plantilla de ruta por segmentos sin comodines ni regex ('${rule.path_pattern}'): ${check.reason}`,
+        });
+      }
+    }
+    if (isPrivate) {
+      if (rule.method === "DELETE") {
+        errors.push({
+          code: "cli_approval_policy_private_delete_allow",
+          detail: `cli '${cliId}' (plugin privado): allow_writes no puede eximir peticiones DELETE`,
+        });
+      }
+      if (rule.channel === "rest" && isOpenWildcardAllowPattern(rule.path_pattern)) {
+        errors.push({
+          code: "cli_approval_policy_private_wildcard_allow",
+          detail: `cli '${cliId}' (plugin privado): allow_writes no admite plantillas sin segmento literal o con comodín ('${rule.path_pattern ?? ""}')`,
+        });
+      }
+      const reservedPath = containsReservedPrivateToken(rule.path_pattern);
+      const reservedMut = containsReservedPrivateToken(rule.mutation_name);
+      if (reservedPath || reservedMut) {
+        errors.push({
+          code: "cli_approval_policy_private_reserved_allow",
+          detail: `cli '${cliId}' (plugin privado): allow_writes no puede eximir la ruta/mutación sensible '${reservedPath ?? reservedMut}'`,
+        });
+      }
+    }
+  }
+  for (const rule of policy.require_approval ?? []) {
+    if (!rule || typeof rule !== "object") continue;
+    for (const pat of collectRulePathPatterns(rule)) {
+      const check = validateCliPathTemplate(pat, { allowTrailingWildcard: true });
+      if (!check.ok) {
+        errors.push({
+          code: "cli_path_template_invalid",
+          detail: `cli '${cliId}' approval_policy.require_approval '${rule.action_id}' plantilla de ruta inválida ('${pat}'): ${check.reason}`,
+        });
+      }
+    }
+    if (isPrivate && rule.bind_body_hash === false) {
+      errors.push({
+        code: "cli_approval_policy_private_unbind_body_hash",
+        detail: `cli '${cliId}' (plugin privado): require_approval '${rule.action_id}' no puede fijar bind_body_hash=false`,
+      });
+    }
+  }
+  for (const rule of policy.manual_only ?? []) {
+    if (!rule || typeof rule !== "object") continue;
+    for (const pat of collectRulePathPatterns(rule)) {
+      const check = validateCliPathTemplate(pat, { allowTrailingWildcard: true });
+      if (!check.ok) {
+        errors.push({
+          code: "cli_path_template_invalid",
+          detail: `cli '${cliId}' approval_policy.manual_only '${rule.code}' plantilla de ruta inválida ('${pat}'): ${check.reason}`,
+        });
+      }
+    }
   }
 }
 
@@ -1561,6 +1799,10 @@ export function validateExtensionManifest(manifest) {
 
       for (const rule of broker.confirm_destructive ?? []) {
         validateBrokerRegex(rule?.path_pattern, `cli '${cliFace.id}' confirm_destructive.path_pattern`, errors);
+      }
+
+      if (broker.approval_policy !== undefined) {
+        validateCliApprovalPolicy(broker.approval_policy, cliFace.id, tier, errors);
       }
     }
   }
