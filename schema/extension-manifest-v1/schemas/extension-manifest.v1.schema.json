@@ -1638,6 +1638,39 @@
           }
         }
       },
+      "if": {
+        "properties": {
+          "channel": {
+            "const": "rest"
+          }
+        },
+        "required": [
+          "channel"
+        ]
+      },
+      "then": {
+        "required": [
+          "method",
+          "path_pattern"
+        ]
+      },
+      "else": {
+        "if": {
+          "properties": {
+            "channel": {
+              "const": "graphql"
+            }
+          },
+          "required": [
+            "channel"
+          ]
+        },
+        "then": {
+          "required": [
+            "mutation_name"
+          ]
+        }
+      },
       "additionalProperties": false
     },
     "cliApprovalRequireRule": {

@@ -616,6 +616,28 @@ function validateCliApprovalPolicy(policy, cliId, tier, errors) {
   const isPrivate = tier === "organization";
   for (const rule of policy.allow_writes ?? []) {
     if (!rule || typeof rule !== "object") continue;
+    if (rule.channel === "rest") {
+      if (typeof rule.method !== "string" || !rule.method) {
+        errors.push({
+          code: "cli_approval_policy_allow_missing_method",
+          detail: `cli '${cliId}' approval_policy.allow_writes (channel='rest') exige un método HTTP explícito`,
+        });
+      }
+      if (typeof rule.path_pattern !== "string" || !rule.path_pattern) {
+        errors.push({
+          code: "cli_approval_policy_allow_missing_path",
+          detail: `cli '${cliId}' approval_policy.allow_writes (channel='rest') exige path_pattern explícito`,
+        });
+      }
+    }
+    if (rule.channel === "graphql") {
+      if (typeof rule.mutation_name !== "string" || !rule.mutation_name) {
+        errors.push({
+          code: "cli_approval_policy_allow_missing_mutation",
+          detail: `cli '${cliId}' approval_policy.allow_writes (channel='graphql') exige mutation_name explícito`,
+        });
+      }
+    }
     if (rule.path_pattern !== undefined) {
       const check = validateCliPathTemplate(rule.path_pattern, { allowTrailingWildcard: false });
       if (!check.ok) {
